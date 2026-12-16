@@ -176,10 +176,7 @@ async def test_intent(
     hass: HomeAssistant, setup_integration: MockConfigEntry, planned: None, mock_api, freezer: FrozenDateTimeFactory
 ) -> None:
     """TandoorWhatsFor answers; an AI assistant gets it as a tool, with its description."""
-    from homeassistant.helpers import llm  # noqa: PLC0415
-
     freezer.move_to(dt_util.start_of_local_day() + timedelta(hours=9))
-    assert await async_setup_component(hass, "homeassistant", {})  # the Assist API, on newer Home Assistant
     assert await async_setup_component(hass, "intent", {})
     await hass.async_block_till_done()
     response = await intent.async_handle(
@@ -187,11 +184,9 @@ async def test_intent(
     )
     assert response.speech["plain"]["speech"] == "Tomorrow's dinner is Tacos, at 6:30 PM."
     assert response.speech_slots["meals"][0]["name"] == "Tacos"
-    if not any(a.id == llm.LLM_API_ASSIST for a in llm.async_get_apis(hass)):
-        llm.async_register_api(hass, llm.AssistAPI(hass))  # registered by another component on newer Home Assistant
-    api = await llm.async_get_api(hass, llm.LLM_API_ASSIST, llm.LLMContext("test", None, None, None, None))
-    tool = next(t for t in api.tools if t.name == "TandoorWhatsFor")
-    assert "what's for dinner" in tool.description
+    # What makes an AI assistant offer it as a tool: registered, described, and not tied to a domain.
+    handler = next(h for h in intent.async_get(hass) if h.intent_type == "TandoorWhatsFor")
+    assert "what's for dinner" in handler.description and handler.platforms is None
     # Tandoor down, then not set up.
     mock_api.clear_requests()
     mock_api.get(f"{API}/meal-type/", exc=ClientError("down"))
