@@ -35,10 +35,15 @@ already there, and whether it changed in Tandoor since.</sub></p>
 
 ## What you get
 
-**🍽️ Today's meals and the next one.** A sensor for the meals planned today, with their recipes and links, and one
-for the next meal: tonight's dinner until its time has passed, then tomorrow's breakfast. Put it on the kitchen
-dashboard, or have Home Assistant say it at 5 pm.
+**🍽️ Today's meals and the next one.** A dashboard card with today's meals and their recipes' pictures, the next
+one marked, and any other day a tap away. Sensors too: the meals planned today, and the next meal (tonight's dinner
+until its time has passed, then tomorrow's breakfast), for automations, or to have Home Assistant say it at 5 pm.
+[Cards](https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md) ·
 [Devices and entities](https://github.com/jcassar/ha-tandoor/blob/main/docs/entities.md)
+
+<p align="center">
+  <img width="640" alt="The meals card: a strip of days with Wednesday 16 chosen, and that day's breakfast, lunch (marked NEXT) and dinner, each with its recipe's picture, meal type, time, description and note." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_meals.png">
+</p>
 
 **🗓️ The meal plan as a calendar.** Every planned meal in Home Assistant's calendar, at its meal type's time
 (Dinner at 18:30) or all day. Any month, not just this week.
@@ -96,7 +101,8 @@ Done. Your Tandoor space is in Settings → Devices & services → Tandoor Recip
 
 - **Something not working?** The [troubleshooting page](https://github.com/jcassar/ha-tandoor/blob/main/docs/troubleshooting.md)
   covers the usual suspects; for the rest, [open an issue](https://github.com/jcassar/ha-tandoor/issues).
-- **Documentation:** [entities](https://github.com/jcassar/ha-tandoor/blob/main/docs/entities.md),
+- **Documentation:** [cards](https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md),
+  [entities](https://github.com/jcassar/ha-tandoor/blob/main/docs/entities.md),
   [actions](https://github.com/jcassar/ha-tandoor/blob/main/docs/actions.md),
   [Tandoor and Joomla](https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md),
   [installation](https://github.com/jcassar/ha-tandoor/blob/main/docs/installation.md),

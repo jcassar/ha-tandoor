@@ -172,6 +172,7 @@ async def test_card_registration(hass: HomeAssistant) -> None:
     urls = [call[0][1] for call in add_js.call_args_list]
     assert any(url.startswith("/tandoor/tandoor-recipes-card.js?v=") for url in urls)
     assert any(url.startswith("/tandoor/tandoor-icons.js?v=") for url in urls)
+    assert any(url.startswith("/tandoor/tandoor-meals-card.js?v=") for url in urls)
     assert "window.customIcons.tandoor" in ICONS_FILE.read_text(encoding="utf-8")
     assert any(isinstance(item, TandoorImageView) for item in registered)
     served = {item.url_path: item.path for item in registered if hasattr(item, "url_path")}

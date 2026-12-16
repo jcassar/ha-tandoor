@@ -1,7 +1,10 @@
-"""The data of the recipe picker card (frontend/tandoor-recipes-card.js), over Home Assistant's websocket.
+"""The data of the cards (frontend/), over Home Assistant's websocket.
 
-tandoor/recipes answers with every recipe of a space: what the card lists (name, description, times, keywords) and
-whether it has a picture, which the card then loads from the image view (views.py).
+tandoor/recipes answers with every recipe of a space: what the recipe picker card lists (name, description, times,
+keywords) and whether it has a picture, which the card then loads from the image view (views.py).
+
+tandoor/meals answers with the meal plan of a range of days, for the meals card: each meal with its type, time,
+servings and note, and its recipe's description, times, keywords and picture.
 
 Copyright (c) 2026 Cassar & Son Industries L.L.C.
 SPDX-License-Identifier: GPL-3.0-or-later
@@ -9,22 +12,46 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
 
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 
 from .api import TandoorError
 from .const import DOMAIN, IMAGE_URL
-from .coordinator import TandoorConfigEntry
+from .coordinator import TandoorConfigEntry, to_meal
+
+MEALS_MOST_DAYS = 62
 
 
 @callback
 def async_setup_websocket(hass: HomeAssistant) -> None:
     """Registers tandoor/recipes."""
     websocket_api.async_register_command(hass, ws_recipes)
+    websocket_api.async_register_command(hass, ws_meals)
+
+
+def _entry(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> TandoorConfigEntry | None:
+    """The space asked for (by config entry ID or title), else the only or first loaded one; None, with the error
+    sent, when there is none."""
+    entries: list[TandoorConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
+    wanted = msg.get("space")
+    if wanted:
+        entries = [e for e in entries if wanted in (e.entry_id, e.title)]
+    if not entries:
+        connection.send_error(
+            msg["id"],
+            "not_found",
+            f"No Tandoor space {wanted} is set up and loaded" if wanted else "No Tandoor space is set up and loaded",
+        )
+        return None
+    return entries[0]
 
 
 def _keywords(recipe: dict[str, Any]) -> list[str]:
@@ -41,18 +68,8 @@ async def ws_recipes(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Every recipe of one space (by config entry ID or title; the only or first loaded one otherwise)."""
-    entries: list[TandoorConfigEntry] = hass.config_entries.async_loaded_entries(DOMAIN)
-    wanted = msg.get("space")
-    if wanted:
-        entries = [e for e in entries if wanted in (e.entry_id, e.title)]
-    if not entries:
-        connection.send_error(
-            msg["id"],
-            "not_found",
-            f"No Tandoor space {wanted} is set up and loaded" if wanted else "No Tandoor space is set up and loaded",
-        )
+    if (entry := _entry(hass, connection, msg)) is None:
         return
-    entry = entries[0]
     runtime = entry.runtime_data
     try:
         recipes = await runtime.client.async_all_recipes()
@@ -85,4 +102,62 @@ async def ws_recipes(
     listed.sort(key=lambda r: r["name"].casefold())
     connection.send_result(
         msg["id"], {"space": entry.title, "entry_id": entry.entry_id, "recipes": listed}
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "tandoor/meals",
+        vol.Optional("space"): str,
+        vol.Optional("start"): vol.Date(),
+        vol.Optional("days", default=7): vol.All(int, vol.Range(min=1, max=MEALS_MOST_DAYS)),
+    }
+)
+@websocket_api.async_response
+async def ws_meals(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """The meals planned from start (today when left out) for days days, in order, with their recipes."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    runtime = entry.runtime_data
+    today = dt_util.now().date()
+    # vol.Date() checks the date but keeps it as text.
+    start: date = dt_util.parse_date(msg["start"]) if msg.get("start") else today
+    end = start + timedelta(days=msg["days"] - 1)
+    try:
+        raw = await runtime.client.async_meal_plans(start, end)
+    except TandoorError as err:
+        connection.send_error(msg["id"], "tandoor_error", f"Cannot read the meal plan: {err}")
+        return
+    meals = []
+    for item in raw:
+        if (meal := to_meal(item)) is None:
+            continue
+        out = meal.as_dict(runtime.client)  # with to_date for a meal over several days
+        recipe = item.get("recipe") if isinstance(item.get("recipe"), dict) else None
+        if recipe and meal.recipe_id is not None:
+            runtime.images[meal.recipe_id] = recipe.get("image") or None
+            out.update(
+                description=recipe.get("description") or "",
+                keywords=_keywords(recipe),
+                working_time=recipe.get("working_time") or 0,
+                waiting_time=recipe.get("waiting_time") or 0,
+                image=IMAGE_URL.format(entry_id=entry.entry_id, recipe_id=meal.recipe_id)
+                if recipe.get("image")
+                else None,
+            )
+        meals.append((meal.sort_key(), out))
+    meals.sort(key=lambda m: m[0])
+    connection.send_result(
+        msg["id"],
+        {
+            "space": entry.title,
+            "entry_id": entry.entry_id,
+            "today": today.isoformat(),
+            "start": start.isoformat(),
+            "end": end.isoformat(),
+            "meal_plan_url": runtime.client.meal_plan_url,
+            "meals": [m[1] for m in meals],
+        },
     )
