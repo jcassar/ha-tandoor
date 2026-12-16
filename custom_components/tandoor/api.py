@@ -70,7 +70,8 @@ def _detail(body: Any) -> str:
 
 def _form(fields: dict[str, str]) -> aiohttp.FormData:
     """A multipart/form-data body (Tandoor's image endpoint takes nothing else)."""
-    form = aiohttp.FormData()
+    # Multipart even with no file: Tandoor answers url-encoded text fields with 415.
+    form = aiohttp.FormData(default_to_multipart=True)
     for key, value in fields.items():
         form.add_field(key, value)
     return form

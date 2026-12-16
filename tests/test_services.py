@@ -198,6 +198,17 @@ async def test_import_duplicate(
     assert result["created"] is True and result["duplicate"] is True
 
 
+async def test_import_duplicate_by_name(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, setup_integration: MockConfigEntry
+) -> None:
+    """A recipe of the same name (case ignored) counts as a duplicate, though Tandoor's importer found none."""
+    importer(aioclient_mock, {"json": load("from_source.json")})
+    result = await act(hass, "import_recipe", {"url": "https://r.test/x", "name": "lasagna "})
+    assert result["recipe_id"] == 7 and result["duplicate"] is True and result["created"] is False
+    search = [c for c in calls(aioclient_mock, "get", r"/api/recipe/$") if c[1].query.get("query")]
+    assert search[-1][1].query["query"] == "lasagna"
+
+
 async def test_import_picture_fails(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, setup_integration: MockConfigEntry
 ) -> None:

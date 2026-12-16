@@ -183,6 +183,15 @@ async def import_recipe(client: TandoorClient, data: dict[str, Any]) -> dict[str
     recipe = parsed.get("recipe") or {}
     source_url = data.get("source_url") or data.get("url")
     duplicates = [d for d in parsed.get("duplicates") or [] if isinstance(d, dict) and d.get("id")]
+    name = (data.get("name") or str(recipe.get("name") or "")).strip()
+    if not duplicates and name:
+        # Tandoor's importer finds duplicates by their source only: a recipe of the same name counts too.
+        found = await client.async_search_recipes(name, 25)
+        duplicates = [
+            {"id": r["id"], "name": r.get("name")}
+            for r in found
+            if r.get("id") is not None and str(r.get("name") or "").strip().casefold() == name.casefold()
+        ]
     if duplicates and data.get("skip_duplicates", True):
         first = duplicates[0]
         return {
