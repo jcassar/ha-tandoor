@@ -45,7 +45,8 @@ has is not added twice.
 
 **📰 Your recipes on your Joomla site.** With the [Joomla integration](https://github.com/jcassar/ha-joomla), one
 script turns a Tandoor recipe into an article: picture, ingredients, numbered directions, and a link back to
-Tandoor. And the other way: an article with Ingredients and Directions headings into Tandoor.
+Tandoor. A dashboard card lists your recipes, with their pictures, to tick and push several at once. And the
+other way: an article with Ingredients and Directions headings into Tandoor.
 [Tandoor and Joomla](https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md)
 
 **🧑‍🍳 Plan and shop from automations.** Put a recipe on the meal plan, its ingredients on the shopping list, or

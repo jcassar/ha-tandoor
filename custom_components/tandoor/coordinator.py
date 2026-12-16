@@ -6,6 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -194,6 +195,10 @@ class TandoorRuntime:
     space: dict[str, Any]
     version: str | None
     coordinator: TandoorCoordinator
+    # Recipe ID -> its picture's address, as the last recipe list gave it (for the card's pictures).
+    images: dict[int, str | None] = field(default_factory=dict)
+    # (recipe ID, size) -> a thumbnail (bytes, content type), the most recent last.
+    thumbnails: OrderedDict[tuple[int, int], tuple[bytes, str]] = field(default_factory=OrderedDict)
 
 
 type TandoorConfigEntry = ConfigEntry[TandoorRuntime]

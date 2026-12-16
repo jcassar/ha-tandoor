@@ -16,15 +16,19 @@ from homeassistant.helpers.typing import ConfigType
 from .api import TandoorAuthError, TandoorClient, TandoorError
 from .const import DOMAIN
 from .coordinator import TandoorConfigEntry, TandoorCoordinator, TandoorRuntime
+from .frontend import async_register_frontend
 from .services import async_setup_services
+from .websocket import async_setup_websocket
 
 PLATFORMS: list[Platform] = [Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Registers the actions (tandoor.import_recipe and the others)."""
+    """Registers the actions (tandoor.import_recipe and the others) and the recipe picker card."""
     async_setup_services(hass)
+    async_setup_websocket(hass)
+    await async_register_frontend(hass)
     return True
 
 

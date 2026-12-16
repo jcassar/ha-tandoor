@@ -53,10 +53,25 @@ fields:
     default: false
     selector:
       boolean:
+  recipe_id:
+    name: Recipe ID
+    description: Instead of the name (the recipe card sends it)
+    selector:
+      number:
+        min: 1
+        max: 1000000
+        mode: box
+  notify:
+    name: Notify
+    description: A notification with the article's number
+    default: true
+    selector:
+      boolean:
+mode: queued
 sequence:
   - action: tandoor.get_recipe
-    data:
-      name: "{{ recipe }}"
+    data: >-
+      {{ {'recipe_id': recipe_id | int} if recipe_id | default(0) | int > 0 else {'name': recipe} }}
     response_variable: found
   - action: joomla.create_article
     data:
@@ -70,12 +85,20 @@ sequence:
       alias: "{{ found.name | slugify | replace('_', '-') }}"
       note: "Tandoor recipe {{ found.recipe_id }}"
     response_variable: article
-  - action: persistent_notification.create
-    data:
-      title: "Joomla"
-      message: >-
-        "{{ found.name }}" is article {{ article.article_id }}
-        ({{ 'published' if publish else 'unpublished: check it, then publish it' }}).
+  - if: "{{ notify | default(true) }}"
+    then:
+      - action: persistent_notification.create
+        data:
+          title: "Joomla"
+          message: >-
+            "{{ found.name }}" is article {{ article.article_id }}
+            ({{ 'published' if publish else 'unpublished: check it, then publish it' }}).
+  - variables:
+      result:
+        article_id: "{{ article.article_id }}"
+        name: "{{ found.name }}"
+  - stop: Sent to Joomla
+    response_variable: result
 ```
 
 Run it from the script's page, a dashboard button, or the voice assistant ("run Tandoor recipe to Joomla").
@@ -83,6 +106,27 @@ Run it from the script's page, a dashboard button, or the voice assistant ("run 
 **Sent twice?** The script gives the article an alias made from the recipe's name, and Joomla refuses a second
 article with the same alias in the same category, so a recipe is not posted twice by mistake. To post it again, delete or
 rename the first article.
+
+## Choose recipes on a dashboard
+
+The **Tandoor recipes to Joomla** card lists every recipe with its picture, description, times and keywords. Tick
+the ones you want on the left (or search, then **Select all**), choose **Publish now** or not, and press **Push to
+Joomla**: the card runs the script above for each one, in turn, and shows each one's article number, or why Joomla
+refused it (an article with that name already there, say).
+
+It comes with the integration: edit a dashboard → Add card → search for **Tandoor**. Or in YAML:
+
+```yaml
+type: custom:tandoor-recipes-card
+title: Recipes to Joomla                  # optional
+script: script.tandoor_recipe_to_joomla   # the script above
+height: 520                               # optional: the list's height before it scrolls
+space: Tandoor (Cassar Kitchen)           # optional: with more than one Tandoor space
+```
+
+The pictures come through Home Assistant, as small thumbnails, so they show on the phone away from home too;
+Tandoor itself is not opened by the browser. The script needs the `recipe_id`, `notify` and `stop` parts shown
+above: an older copy of it still works from the card, but shows "Sent to Joomla" instead of the article's number.
 
 ## Only for family members
 

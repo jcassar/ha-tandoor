@@ -1,6 +1,11 @@
 {
   "domain": "tandoor",
   "name": "Tandoor Recipes",
+  "after_dependencies": [
+    "frontend",
+    "http",
+    "websocket_api"
+  ],
   "codeowners": [
     "@jcassar"
   ],
@@ -11,5 +16,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/jcassar/ha-tandoor/issues",
   "requirements": [],
-  "version": "0.2.1"
+  "version": "0.3.0"
 }

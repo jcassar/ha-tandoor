@@ -11,6 +11,7 @@ from datetime import date
 import json
 import re
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 
@@ -18,6 +19,8 @@ TIMEOUT = aiohttp.ClientTimeout(total=30)
 # A recipe import fetches the page from Tandoor's side, which can take a while.
 IMPORT_TIMEOUT = aiohttp.ClientTimeout(total=90)
 MAX_PAGES = 50
+# A recipe picture larger than this is refused (Tandoor keeps them well under).
+IMAGE_MAX = 15 * 1024 * 1024
 PAGE_SIZE = 100
 
 
@@ -194,6 +197,33 @@ class TandoorClient:
             params["query"] = query
         body = await self._request("GET", "/api/recipe/", params=params)
         return list(body.get("results") or []) if isinstance(body, dict) else []
+
+    async def async_all_recipes(self) -> list[dict[str, Any]]:
+        """Every recipe of the space, as Tandoor's list gives them (no steps)."""
+        return await self._list("/api/recipe/")
+
+    def media_url(self, url: str | None) -> str | None:
+        """A Tandoor picture's address on this Tandoor: its /media/ path on the configured URL, whatever host Tandoor
+        wrote in it. None for anything that is not under /media/, so no other address is ever fetched."""
+        path = urlsplit(str(url or "")).path
+        if not path.startswith("/media/") or ".." in path:
+            return None
+        return f"{self.url}{path}"
+
+    async def async_get_media(self, url: str) -> tuple[bytes, str]:
+        """A picture under Tandoor's /media/ (media_url's answer): its bytes and content type."""
+        try:
+            async with self._session.get(url, timeout=TIMEOUT, allow_redirects=False) as resp:
+                if resp.status != 200:
+                    raise TandoorResponseError(resp.status, "picture not found")
+                content = b""
+                async for chunk in resp.content.iter_chunked(65536):
+                    content += chunk
+                    if len(content) > IMAGE_MAX:
+                        raise TandoorResponseError(413, "picture too large")
+                return content, resp.content_type
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            raise TandoorConnectionError(str(err) or type(err).__name__) from err
 
     async def async_get_recipe(self, recipe_id: int) -> dict[str, Any]:
         """One recipe, with its steps and ingredients."""

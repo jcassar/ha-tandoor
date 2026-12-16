@@ -17,3 +17,7 @@ UPDATE_INTERVAL = timedelta(seconds=60)
 MEAL_PLAN_DAYS = 14
 
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
+
+# The recipe picker card (frontend/tandoor-recipes-card.js) and the pictures it shows.
+CARD_URL = "/tandoor/tandoor-recipes-card.js"
+IMAGE_URL = "/api/tandoor/image/{entry_id}/{recipe_id}"
