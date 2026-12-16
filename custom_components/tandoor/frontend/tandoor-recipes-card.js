@@ -10,7 +10,8 @@
  *
  * Each recipe shows its picture, name, description, times and keywords; the checkboxes on the left choose them. The
  * button runs the script once per chosen recipe, one after the other, with recipe (the name), recipe_id and publish
- * (the switch), and shows each one's result: the article's number, or why Joomla refused it.
+ * (the switch), and shows each one's result: the article's number, or why Joomla refused it. A recipe already on
+ * Joomla (with joomla_category) is sent with its article_id too: the script then updates that article.
  *
  * With joomla_category, each recipe also shows its status, from the category's articles (joomla.get_articles): not
  * on Joomla, on Joomla (published or not, with the article's number), or changed in Tandoor since it was sent. An
@@ -381,18 +382,23 @@ class TandoorRecipesCard extends HTMLElement {
     for (const recipe of chosen) {
       this._status.set(recipe.id, { state: "busy" });
       this._updateRow(recipe.id);
+      const existing = this._status_of(recipe)?.article;
+      const data = { recipe: recipe.name, recipe_id: recipe.id, publish: this._publish, notify: false };
+      if (existing) data.article_id = existing.article_id;
       try {
         const answer = await this._hass.connection.sendMessagePromise({
           type: "call_service",
           domain: "script",
           service,
-          service_data: { recipe: recipe.name, recipe_id: recipe.id, publish: this._publish, notify: false },
+          service_data: data,
           return_response: true,
         });
         const article = answer?.response?.article_id;
         this._status.set(recipe.id, {
           state: "ok",
-          text: article ? `Article ${article} · ${this._publish ? "published" : "unpublished, to check"}` : "Sent to Joomla",
+          text: !article ? "Sent to Joomla"
+            : existing ? `Article ${article} updated${this._publish ? " · published" : ""}`
+            : `Article ${article} · ${this._publish ? "published" : "unpublished, to check"}`,
         });
         this._selected.delete(recipe.id);
         ok += 1;

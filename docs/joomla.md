@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Cassar & Son Industries L.L.C. SPDX-License-Identifier: GPL-3.0-or-later -->
 # From Tandoor to Joomla
 
-With the [Joomla integration](https://github.com/jcassar/ha-joomla) (1.8 or newer), a Tandoor recipe becomes an
+With the [Joomla integration](https://github.com/jcassar/ha-joomla) (1.10 or newer), a Tandoor recipe becomes an
 article on your Joomla site. `tandoor.get_recipe` reads the recipe and writes it as an article's HTML;
 `joomla.create_article` publishes it.
 
@@ -61,6 +61,14 @@ fields:
         min: 1
         max: 1000000
         mode: box
+  article_id:
+    name: Joomla article ID
+    description: Update this article instead of making a new one (the recipe card sends it)
+    selector:
+      number:
+        min: 1
+        max: 100000000
+        mode: box
   notify:
     name: Notify
     description: A notification with the article's number
@@ -73,17 +81,22 @@ sequence:
     data: >-
       {{ {'recipe_id': recipe_id | int} if recipe_id | default(0) | int > 0 else {'name': recipe} }}
     response_variable: found
-  - action: joomla.create_article
-    data:
-      title: "{{ found.name }}"
-      text: "{{ found.html }}"
-      category_id: "{{ category_id }}"
-      state: "{{ 'published' if publish else 'unpublished' }}"
-      image: "{{ found.image_url or '' }}"
-      image_folder: recipes
-      access: registered
-      alias: "{{ found.name | slugify | replace('_', '-') }}"
-      note: "Tandoor recipe {{ found.recipe_id }} · {{ found.updated_at or '' }}"
+  - variables:
+      update: "{{ article_id | default(0) | int > 0 }}"
+      fields:
+        title: "{{ found.name }}"
+        text: "{{ found.html }}"
+        image: "{{ found.image_url or '' }}"
+        image_folder: recipes
+        note: "Tandoor recipe {{ found.recipe_id }} · {{ found.updated_at or '' }}"
+      # An update keeps the article's state, unless Publish now; a new article goes to the category, Registered.
+      changes: >-
+        {{ ({'article_id': article_id | int, 'state': 'published'} if publish | default(false) else {'article_id': article_id | int})
+           if update else {'category_id': category_id | default(10) | int,
+           'state': 'published' if publish | default(false) else 'unpublished', 'access': 'registered',
+           'alias': found.name | slugify | replace('_', '-')} }}
+  - action: "joomla.{{ 'update_article' if update else 'create_article' }}"
+    data: "{{ dict(fields, **changes) }}"
     response_variable: article
   - if: "{{ notify | default(true) }}"
     then:
@@ -91,12 +104,12 @@ sequence:
         data:
           title: "Joomla"
           message: >-
-            "{{ found.name }}" is article {{ article.article_id }}
-            ({{ 'published' if publish else 'unpublished: check it, then publish it' }}).
+            "{{ found.name }}" is article {{ article.article_id }}{{ ', updated' if update else '' }}{{ '' if update and not (publish) else ' (' ~ ('published' if publish else 'unpublished: check it, then publish it') ~ ')' }}.
   - variables:
       result:
         article_id: "{{ article.article_id }}"
         name: "{{ found.name }}"
+        updated: "{{ update }}"
   - stop: Sent to Joomla
     response_variable: result
 ```
@@ -104,8 +117,10 @@ sequence:
 Run it from the script's page, a dashboard button, or the voice assistant ("run Tandoor recipe to Joomla").
 
 **Sent twice?** The script gives the article an alias made from the recipe's name, and Joomla refuses a second
-article with the same alias in the same category, so a recipe is not posted twice by mistake. To post it again, delete or
-rename the first article.
+article with the same alias in the same category, so a recipe is not posted twice by mistake. To send a recipe again
+after changing it in Tandoor, give the script the article's number (`article_id`): it then updates that article (its
+title, text, picture and note) instead of making a new one, and leaves it published or not as it was, unless
+**Publish now** is on. The recipe card does this by itself.
 
 ## Choose recipes on a dashboard
 
@@ -125,11 +140,12 @@ space: Tandoor (Cassar Kitchen)           # optional: with more than one Tandoor
 joomla_category: 10                       # optional: the Recipes category, for each recipe's status
 ```
 
-**Is it on Joomla, and still the same?** With `joomla_category` (and the Joomla integration 1.9 or newer), each
+**Is it on Joomla, and still the same?** With `joomla_category` (and the Joomla integration 1.10 or newer), each
 recipe shows where it stands: **Not on Joomla**, **On Joomla** or **Unpublished** with the article's number (a
 click opens it), or **Changed in Tandoor** when the recipe was edited in Tandoor after it was sent. The filters
 above the list show only the recipes of one status: tick **Not on Joomla**, **Select all**, and push the rest in
-one go. The script writes the recipe's number and when it last changed in the article's note ("Tandoor recipe 14 ·
+one go. A recipe already on Joomla, **Changed** ones above all, is updated in place when you push it: the same
+article, with Tandoor's new text and picture (a picture that has not changed keeps its file). The script writes the recipe's number and when it last changed in the article's note ("Tandoor recipe 14 ·
 2026-12-16T10:12:13-06:00"); that is how the card knows. For an article sent before the note had that time, the
 card compares the recipe's last change with the day the article was made.
 
