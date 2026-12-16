@@ -169,7 +169,7 @@ files in your template do it, with no extension to install:
 2. **New File** → that folder → upload [carousel.php](joomla/carousel.php) and [carousel.xml](joomla/carousel.xml).
 3. Menus → Main Menu → **New**: title *Recipes*, type **Articles → Category Carousel**, category *Recipes*,
    access *Registered*. Its **Carousel** tab sets how many slides (20), their order (newest first) and the seconds
-   per slide (6).
+   per slide (10). The slides stop turning once the visitor clicks previous, next, a dot or a recipe.
 
 New recipes join the carousel as they are published.
 

@@ -24,7 +24,7 @@
 				<option value="order">Ordering</option>
 				<option value="random">Random</option>
 			</field>
-			<field name="carousel_interval" type="number" label="Seconds per slide" default="6" min="2" max="60" filter="integer"/>
+			<field name="carousel_interval" type="number" label="Seconds per slide" default="10" description="The slides stop turning once the visitor clicks previous, next, a dot or a recipe." min="2" max="60" filter="integer"/>
 		</fieldset>
 	</fields>
 </metadata>

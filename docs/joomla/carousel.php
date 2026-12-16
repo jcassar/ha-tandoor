@@ -2,7 +2,9 @@
 
 /**
  * Category view, "carousel" layout: one slide per article of the category, with its intro picture, its title and
- * the start of its text, each linking to the article. Made for the Recipes menu of ha-tandoor's Joomla guide.
+ * the start of its text, each linking to the article. Made for the Recipes menu of ha-tandoor's Joomla guide. The
+ * slides turn every 10 seconds (the menu item's "Seconds per slide") until the visitor clicks previous, next, a dot
+ * or a recipe: then they stay where the visitor puts them.
  * Goes in templates/<your template>/html/com_content/category/, with carousel.xml.
  *
  * Copyright (c) 2026 Cassar & Son Industries L.L.C.
@@ -18,9 +20,10 @@ use Joomla\Component\Content\Site\Helper\RouteHelper;
 
 $items    = $this->items ?? [];
 $carousel = 'category-carousel-' . (int) $this->category->id;
-$interval = max(2, (int) $this->params->get('carousel_interval', 6)) * 1000;
+$interval = max(2, (int) $this->params->get('carousel_interval', 10)) * 1000;
 
-HTMLHelper::_('bootstrap.carousel', '#' . $carousel, ['interval' => $interval, 'pause' => 'hover']);
+// ride: Joomla's helper sets false by default, over the data-bs-ride attribute: the slides would never turn.
+HTMLHelper::_('bootstrap.carousel', '#' . $carousel, ['interval' => $interval, 'pause' => 'hover', 'ride' => 'carousel']);
 $this->document->getWebAssetManager()->addInlineStyle(
     '.category-carousel .carousel-item img{width:100%;height:28rem;object-fit:cover;border-radius:.5rem}'
     . '.category-carousel .carousel-item .no-picture{height:28rem;border-radius:.5rem;background:#5a6a7a}'
@@ -32,6 +35,33 @@ $this->document->getWebAssetManager()->addInlineStyle(
     . '.category-carousel .carousel-indicators{margin-bottom:.5rem}'
     . '@media (max-width:767px){.category-carousel .carousel-item img,.category-carousel .no-picture{height:16rem}'
     . '.category-carousel .carousel-caption p{display:none}}'
+);
+// The slides turn by themselves until the visitor takes over: a click on previous, next, a dot or a recipe, or an
+// arrow key, stops them for the rest of the visit. (Bootstrap alone would start turning them again after a click.)
+$this->document->getWebAssetManager()->addInlineScript(
+    '(() => {'
+    . 'const id = ' . json_encode($carousel) . ';'
+    . 'let stopped = false;'
+    . 'const stop = (el) => {'
+    . 'if (stopped || !window.bootstrap) return;'
+    . 'stopped = true;'
+    . 'el.removeAttribute("data-bs-ride");'
+    . 'el.setAttribute("data-bs-interval", "false");'
+    . 'const old = bootstrap.Carousel.getInstance(el);'
+    . 'if (old) { old.pause(); old.dispose(); }'
+    . 'bootstrap.Carousel.getOrCreateInstance(el, {interval: false, ride: false, pause: false});'
+    . '};'
+    // On the document, in the capture phase: the script runs in the page's head, before the carousel is there, and
+    // this comes before Bootstrap's own click handler, which then moves the new, still carousel.
+    . 'document.addEventListener("click", (e) => {'
+    . 'const el = e.target.closest && e.target.closest("#" + id);'
+    . 'if (el && e.target.closest(".carousel-control-prev, .carousel-control-next, [data-bs-slide-to], .carousel-item a")) stop(el);'
+    . '}, true);'
+    . 'document.addEventListener("keydown", (e) => {'
+    . 'const el = e.target.closest && e.target.closest("#" + id);'
+    . 'if (el && (e.key === "ArrowLeft" || e.key === "ArrowRight")) stop(el);'
+    . '}, true);'
+    . '})();'
 );
 ?>
 <div class="com-content-category-carousel category-carousel">
