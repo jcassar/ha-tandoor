@@ -168,7 +168,7 @@ def test_recipe_to_html_and_summary() -> None:
     recipe = load("recipe.json")
     url = "http://tandoor.test/recipe/7"
     html = recipe_to_html(recipe, url=url)
-    assert html.startswith('<p><img src="http://tandoor.test/media/recipes/lasagna.jpg" alt="Lasagna"></p>')
+    assert html.startswith('<p><img src="http://tandoor.test/media/recipes/lasagna.jpg" alt="Lasagna" style="float: right;')
     assert "<p>Layers of pasta, sauce &amp; cheese</p>" in html
     assert "<p>Serves 6<br>Prep time: 30 min<br>Waiting time: 1 h 15 min</p>" in html
     assert "<li>500 g ground beef</li>" in html

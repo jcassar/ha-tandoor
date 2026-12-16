@@ -332,6 +332,8 @@ def to_recipe_payload(
 
 # ---- from Tandoor: a recipe as an article ------------------------------------------------------------------------
 
+IMAGE_STYLE = "float: right; width: 40%; max-width: 400px; height: auto; margin: 0 0 1em 1.5em; border-radius: 6px;"
+
 FRACTIONS = {0.125: "1/8", 0.25: "1/4", 1 / 3: "1/3", 0.5: "1/2", 2 / 3: "2/3", 0.75: "3/4"}
 
 
@@ -413,7 +415,10 @@ def recipe_to_html(recipe: dict[str, Any], *, url: str, image: bool = True) -> s
     name = escape(str(recipe.get("name") or ""))
     parts: list[str] = []
     if image and recipe.get("image"):
-        parts.append(f'<p><img src="{escape(str(recipe["image"]), quote=True)}" alt="{name}"></p>')
+        # Floated right at about a third of the page, so the description, facts and ingredients wrap around it.
+        parts.append(
+            f'<p><img src="{escape(str(recipe["image"]), quote=True)}" alt="{name}" style="{IMAGE_STYLE}"></p>'
+        )
     if recipe.get("description"):
         parts.append(f"<p>{escape(str(recipe['description']))}</p>")
     facts: list[str] = []
