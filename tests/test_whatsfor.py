@@ -179,6 +179,7 @@ async def test_intent(
     from homeassistant.helpers import llm  # noqa: PLC0415
 
     freezer.move_to(dt_util.start_of_local_day() + timedelta(hours=9))
+    assert await async_setup_component(hass, "homeassistant", {})  # the Assist API, on newer Home Assistant
     assert await async_setup_component(hass, "intent", {})
     await hass.async_block_till_done()
     response = await intent.async_handle(
@@ -215,6 +216,7 @@ async def test_blueprint_voice(
     from homeassistant.components import conversation  # noqa: PLC0415
 
     freezer.move_to(dt_util.start_of_local_day() + timedelta(hours=9))
+    assert await async_setup_component(hass, "homeassistant", {})  # exposed entities, for the conversation agent
     assert await async_setup_component(hass, "conversation", {})
     assert await async_setup_component(
         hass,
@@ -231,6 +233,7 @@ async def test_blueprint_voice(
         assert result.response.speech["plain"]["speech"] == said, asked
 
 
+@pytest.mark.parametrize("expected_lingering_timers", [True])  # the calendar trigger's own refresh, every 15 minutes
 async def test_blueprint_announce(
     hass: HomeAssistant, setup_integration: MockConfigEntry, planned: None, freezer: FrozenDateTimeFactory
 ) -> None:
@@ -275,6 +278,7 @@ async def test_blueprint_announce(
     assert alexa[0].data["data"] == {"type": "announce"} and alexa[0].data["target"] == ["media_player.echo"]
 
 
+@pytest.mark.parametrize("expected_lingering_timers", [True])  # the time trigger, waiting for 7 PM
 async def test_blueprint_nothing_planned(
     hass: HomeAssistant, setup_integration: MockConfigEntry, mock_api: AiohttpClientMocker
 ) -> None:
