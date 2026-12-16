@@ -95,7 +95,10 @@ async def test_device(hass: HomeAssistant, loaded: MockConfigEntry) -> None:
     """One service device, with Tandoor's version."""
     from homeassistant.helpers import device_registry as dr
 
-    device = dr.async_get(hass).async_get_device(identifiers={("tandoor", loaded.entry_id)})
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), loaded.entry_id)
+    assert len(devices) == 1
+    device = devices[0]
+    assert device.identifiers == {("tandoor", loaded.entry_id)}
     assert device.name == "Tandoor (Cassar Kitchen)"
     assert device.sw_version == "2.7.9"
     assert device.configuration_url == URL
