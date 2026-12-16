@@ -55,7 +55,7 @@ the original a tap away. And a ready-made Recipes dashboard to paste in.
 [Cards](https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md#tandoor)
 
 <p align="center">
-  <img width="300" alt="The Tandoor card with Air Fryer Chicken Quarters open: its picture, description, times and keywords, a servings stepper at 2 beside the Cook and Shopping list buttons, then the ingredients and the numbered steps." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_tandoor.jpg">
+  <img width="300" alt="The Tandoor card with Air Fryer Chicken Quarters open: its picture, a French → English translation line with Show the original, its description, times and keywords, a servings stepper at 2 beside the Cook and Shopping list buttons, then the ingredients and the numbered steps." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_tandoor.jpg">
   &nbsp;
   <img width="500" alt="Cook mode on a tablet: Algerian Couscous, step 2 of 6, in large text, with 20 minutes underlined as a timer to start; three timers at the top, each with a dial that empties as it runs." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_cook.png">
 </p>

@@ -101,7 +101,7 @@ needs a Home Assistant user allowed to call actions (an administrator, or a user
 ## Tandoor
 
 <p align="center">
-  <img width="640" alt="The Tandoor card with Air Fryer Chicken Quarters open: its picture, description, times and keywords, a servings stepper at 2 beside the Cook and Shopping list buttons, then the ingredients and the numbered steps." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_tandoor.jpg">
+  <img width="640" alt="The Tandoor card with Air Fryer Chicken Quarters open: its picture, a French → English translation line with Show the original, its description, times and keywords, a servings stepper at 2 beside the Cook and Shopping list buttons, then the ingredients and the numbered steps." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_tandoor.jpg">
 </p>
 
 Tandoor itself, in a dashboard. Folded, it is a bar: the space and how many recipes it has, and shortcuts to
