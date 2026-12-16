@@ -85,7 +85,7 @@ const fold = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toL
 const STYLE = `
   :host { display: block; }
   [hidden] { display: none !important; }
-  ha-card { overflow: hidden; display: flex; flex-direction: column; }
+  ha-card { overflow: clip; display: flex; flex-direction: column; }
   .icon { width: 20px; height: 20px; fill: currentColor; flex: none; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
   button:disabled { cursor: default; }
@@ -173,8 +173,10 @@ const STYLE = `
   .empty .icon { width: 40px; height: 40px; opacity: .5; display: block; margin: 0 auto 8px; }
   .empty.err { color: var(--error-color, #db4437); }
 
-  footer { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 18px 16px;
-    border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
+  /* Kept at the bottom of the screen while the card is longer than it: the button is always in reach. */
+  footer { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 12px 18px 16px;
+    border-top: 1px solid var(--divider-color, rgba(127,127,127,.2));
+    background: var(--ha-card-background, var(--card-background-color, #fff)); border-radius: 0 0 var(--ha-card-border-radius, 12px) var(--ha-card-border-radius, 12px); }
   .progress { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--primary-color);
     transition: width .3s ease; border-radius: 0 2px 2px 0; }
   .toggle { display: flex; align-items: center; gap: 12px; font-size: .9rem; color: var(--primary-text-color); user-select: none; text-align: left; }
