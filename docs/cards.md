@@ -108,8 +108,8 @@ space: Home           # optional: the space's name, when there are several
 
 ## A ready-made Recipes dashboard
 
-All of it on one page, the way it is meant to be used: today's meals on top, then Tandoor, the shopping list beside
-the coming week, and the Joomla card. Settings → Dashboards → **Add dashboard** → **New dashboard from scratch**,
+All of it on one page, the way it is meant to be used: today's meals, with the shopping list and the coming week
+beside them (below them on a narrower screen), then Tandoor and the Joomla card. Settings → Dashboards → **Add dashboard** → **New dashboard from scratch**,
 name it Recipes with the icon `tandoor:logo`, open it, then ⋮ → **Edit dashboard** → ⋮ → **Raw configuration
 editor**, and paste:
 
@@ -133,12 +133,9 @@ views:
           *What's cooking today? Drag a recipe onto a day to plan it.* 🍽️</center>
     sections:
       - type: grid
-        column_span: 4
+        column_span: 2
         cards:
           - type: custom:tandoor-meals-card
-            grid_options:
-              columns: full
-          - type: custom:tandoor-card
             grid_options:
               columns: full
       - type: grid
@@ -149,9 +146,6 @@ views:
             icon: mdi:cart
           - type: todo-list
             entity: todo.tandoor_home_shopping_list
-      - type: grid
-        column_span: 2
-        cards:
           - type: heading
             heading: This week
             icon: mdi:calendar-week
@@ -159,6 +153,12 @@ views:
             initial_view: listWeek
             entities:
               - calendar.tandoor_home_meal_plan
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:tandoor-card
+            grid_options:
+              columns: full
       # With the Joomla integration and the script of the Joomla guide; leave this section out otherwise.
       - type: grid
         column_span: 4
