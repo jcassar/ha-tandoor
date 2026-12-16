@@ -5,10 +5,18 @@
  *   script: script.tandoor_recipe_to_joomla   # the script run for each recipe (see the integration's Joomla guide)
  *   space: ...                                # optional: a config entry ID or title, when there are several spaces
  *   height: 520                               # optional: the list's height in pixels before it scrolls
+ *   joomla_category: 10                       # optional: the Joomla category the recipes go to, to show for each
+ *                                             # recipe whether it is there and still the same as in Tandoor
  *
  * Each recipe shows its picture, name, description, times and keywords; the checkboxes on the left choose them. The
  * button runs the script once per chosen recipe, one after the other, with recipe (the name), recipe_id and publish
  * (the switch), and shows each one's result: the article's number, or why Joomla refused it.
+ *
+ * With joomla_category, each recipe also shows its status, from the category's articles (joomla.get_articles): not
+ * on Joomla, on Joomla (published or not, with the article's number), or changed in Tandoor since it was sent. An
+ * article is a recipe's by its note ("Tandoor recipe 14 · <when the recipe last changed>", which the script writes)
+ * or else by its alias; without that time in the note, by the article's creation date. Filters above the list show
+ * the recipes of one status.
  *
  * The recipes come from the integration over the websocket (tandoor/recipes); their pictures from Home Assistant
  * (/api/tandoor/image/...), fetched signed in, so they show wherever Home Assistant does.
@@ -49,6 +57,26 @@ function minutes(value) {
 /** The keywords worth a chip: not the source site's name, which Tandoor adds as a keyword on import. */
 const SITE = /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
 const chipWords = (keywords) => keywords.filter((k) => !SITE.test(k));
+
+/** A name as the script makes the article's alias: "Poulet à l'ail" → "poulet-a-l-ail". */
+const slug = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+  .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+/** A Joomla date ("2026-12-16 15:04:05", in UTC) or an ISO one, as milliseconds; NaN when there is none. */
+function when(value) {
+  if (!value) return NaN;
+  const v = String(value).trim();
+  return Date.parse(/^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(v) ? `${v.replace(" ", "T")}Z` : v);
+}
+
+const NOTE = /Tandoor recipe (\d+)(?:\s*·\s*(\S+))?/;
+
+const FILTERS = [
+  ["all", "All"],
+  ["none", "Not on Joomla"],
+  ["changed", "Changed"],
+  ["same", "On Joomla"],
+];
 
 /** Accents and case set aside, for the search. */
 const fold = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -167,6 +195,23 @@ const STYLE = `
   .push .icon { width: 18px; height: 18px; }
   .push .spinner { width: 16px; height: 16px; border-color: rgba(255,255,255,.35); border-top-color: #fff; }
 
+  .filters { display: flex; gap: 6px; padding: 12px 18px 0; overflow-x: auto; scrollbar-width: none; }
+  .filters button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px;
+    font-size: .82rem; font-weight: 500; white-space: nowrap; color: var(--secondary-text-color);
+    border: 1px solid var(--divider-color, rgba(127,127,127,.3)); transition: all .15s; }
+  .filters button:hover { color: var(--primary-text-color); border-color: var(--secondary-text-color); }
+  .filters button.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
+  .filters .n { font-size: .75rem; opacity: .75; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px 1px 7px; border-radius: 9px;
+    font-weight: 600; white-space: nowrap; text-decoration: none; }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  a.pill:hover { text-decoration: underline; }
+  .pill.none { color: var(--secondary-text-color); background: var(--secondary-background-color, rgba(127,127,127,.12)); font-weight: 500; }
+  .pill.none::before { background: transparent; border: 1.5px solid currentColor; width: 5px; height: 5px; }
+  .pill.published { color: var(--success-color, #43a047); background: rgba(67, 160, 71, .14); }
+  .pill.unpublished { color: var(--info-color, #039be5); background: rgba(3, 155, 229, .13); }
+  .pill.changed { color: var(--warning-color, #f09000); background: rgba(240, 144, 0, .15); }
+  .joomla-err { margin: 10px 18px 0; font-size: .8rem; color: var(--warning-color, #f09000); }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
   @keyframes shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
@@ -184,6 +229,10 @@ class TandoorRecipesCard extends HTMLElement {
     this._status = new Map(); // recipe ID -> {state: "busy" | "ok" | "err", text}
     this._pictures = new Map(); // recipe ID -> object URL (or "" when it failed)
     this._publish = false;
+    this._articles = null; // recipe ID -> its Joomla article, or null when the status is not shown
+    this._byAlias = new Map();
+    this._joomlaError = "";
+    this._filter = "all";
     this._busy = false;
     this._done = 0;
     this._total = 0;
@@ -195,6 +244,9 @@ class TandoorRecipesCard extends HTMLElement {
 
   setConfig(config) {
     this._config = { title: "Recipes to Joomla", script: "script.tandoor_recipe_to_joomla", height: 520, ...config };
+    if (this._config.joomla_category !== undefined && !(Number(this._config.joomla_category) > 0)) {
+      throw new Error("joomla_category: the Joomla category's ID, a number");
+    }
     if (!/^script\.[a-z0-9_]+$/.test(this._config.script)) throw new Error("script: a script's entity ID, such as script.tandoor_recipe_to_joomla");
     if (this.shadowRoot.childElementCount) this._render();
   }
@@ -229,7 +281,7 @@ class TandoorRecipesCard extends HTMLElement {
     try {
       const msg = { type: "tandoor/recipes" };
       if (this._config.space) msg.space = this._config.space;
-      const answer = await this._hass.connection.sendMessagePromise(msg);
+      const [answer] = await Promise.all([this._hass.connection.sendMessagePromise(msg), this._loadJoomla()]);
       this._space = answer.space;
       this._recipes = answer.recipes;
       const ids = new Set(this._recipes.map((r) => r.id));
@@ -241,10 +293,50 @@ class TandoorRecipesCard extends HTMLElement {
     this._render();
   }
 
-  _shown() {
+  /** The category's articles, by the recipe they hold (their note) and by alias. */
+  async _loadJoomla() {
+    if (!this._config.joomla_category) return;
+    try {
+      const answer = await this._hass.connection.sendMessagePromise({
+        type: "call_service",
+        domain: "joomla",
+        service: "get_articles",
+        service_data: { category_id: Number(this._config.joomla_category), limit: 500 },
+        return_response: true,
+      });
+      const byId = new Map();
+      const byAlias = new Map();
+      for (const article of answer?.response?.articles || []) {
+        const m = NOTE.exec(article.note || "");
+        if (m && !byId.has(Number(m[1]))) byId.set(Number(m[1]), { ...article, tandoor_time: m[2] || null });
+        if (article.alias && !byAlias.has(article.alias)) byAlias.set(article.alias, { ...article, tandoor_time: null });
+      }
+      this._articles = byId;
+      this._byAlias = byAlias;
+      this._joomlaError = "";
+    } catch (err) {
+      this._articles = null;
+      this._joomlaError = `No Joomla status: ${err?.message || err}`;
+    }
+  }
+
+  /** A recipe's place on Joomla: {kind: "none" | "same" | "changed", article}; null when not shown. */
+  _status_of(recipe) {
+    if (!this._articles) return null;
+    const article = this._articles.get(recipe.id) || this._byAlias.get(slug(recipe.name));
+    if (!article) return { kind: "none" };
+    let changed;
+    if (article.tandoor_time) changed = recipe.updated_at && article.tandoor_time !== recipe.updated_at;
+    else changed = when(recipe.updated_at) > when(article.created);
+    return { kind: changed ? "changed" : "same", article };
+  }
+
+  _shown(ignoreFilter = false) {
+    const filter = ignoreFilter || !this._articles ? "all" : this._filter;
     const words = fold(this._query).split(/\s+/).filter(Boolean);
-    if (!words.length) return this._recipes || [];
     return (this._recipes || []).filter((r) => {
+      if (filter !== "all" && this._status_of(r)?.kind !== filter) return false;
+      if (!words.length) return true;
       const hay = fold(`${r.name} ${r.description} ${r.keywords.join(" ")}`);
       return words.every((w) => hay.includes(w));
     });
@@ -313,6 +405,7 @@ class TandoorRecipesCard extends HTMLElement {
       this._updateRow(recipe.id);
       this._updateChrome();
     }
+    await this._loadJoomla();
     this._busy = false;
     this._render();
     const failed = chosen.length - ok;
@@ -333,6 +426,11 @@ class TandoorRecipesCard extends HTMLElement {
     const state = !st ? "" : st.state === "busy" ? `<div class="state"><div class="spinner"></div></div>`
       : st.state === "ok" ? `<div class="state ok">${icon("check")}</div>`
       : st.state === "err" ? `<div class="state err" title="${esc(st.text)}">${icon("alert")}</div>` : "";
+    const js = this._status_of(r);
+    const pill = !js ? "" : js.kind === "none" ? `<span class="pill none">Not on Joomla</span>`
+      : `<a class="pill ${js.kind === "changed" ? "changed" : js.article.state === "published" ? "published" : "unpublished"}"
+          href="${esc(js.article.link)}" target="_blank" rel="noopener" title="Article ${esc(js.article.article_id)} on Joomla">${
+          js.kind === "changed" ? "Changed in Tandoor" : js.article.state === "published" ? "On Joomla" : "Unpublished"} · ${esc(js.article.article_id)}</a>`;
     const result = st && (st.state === "ok" || st.state === "err") ? `<div class="result ${st.state}">${esc(st.text)}</div>` : "";
     return `
       <div class="row${on ? " on" : ""}" data-id="${r.id}" role="checkbox" aria-checked="${on}" tabindex="0">
@@ -341,7 +439,7 @@ class TandoorRecipesCard extends HTMLElement {
         <div class="text">
           <div class="name">${esc(r.name)}</div>
           <div class="desc${r.description ? "" : " none"}">${esc(r.description || "No description")}</div>
-          ${times || chips ? `<div class="meta">${times ? `<span class="time">${icon("clock")}${esc(times)}</span>` : ""}${
+          ${times || chips || pill ? `<div class="meta">${pill}${times ? `<span class="time">${icon("clock")}${esc(times)}</span>` : ""}${
             r.servings ? `<span class="time">${icon("people")}${esc(r.servings)}</span>` : ""}${chips}</div>` : ""}
           ${result}
         </div>
@@ -361,7 +459,7 @@ class TandoorRecipesCard extends HTMLElement {
     }
     const shown = this._shown();
     if (!shown.length) {
-      return `<div class="empty">${icon("dish")}${this._recipes.length ? `No recipe matches “${esc(this._query)}”` : "No recipes in Tandoor yet"}</div>`;
+      return `<div class="empty">${icon("dish")}${!this._recipes.length ? "No recipes in Tandoor yet" : this._query ? `No recipe matches “${esc(this._query)}”` : "No recipe here"}</div>`;
     }
     return shown.map((r) => this._rowHtml(r)).join("");
   }
@@ -379,6 +477,8 @@ class TandoorRecipesCard extends HTMLElement {
           </header>
           <label class="search">${icon("search")}<input type="search" placeholder="Search recipes, keywords…" aria-label="Search recipes">
             <button class="round" data-act="clear" title="Clear the search" hidden>${icon("close")}</button></label>
+          <div class="filters" hidden></div>
+          <div class="joomla-err" hidden></div>
           <div class="bar">
             <button class="all" data-act="all"><span class="box">${icon("check")}</span><span class="all-label">Select all</span></button>
             <span class="spacer"></span><span class="count" hidden></span><button class="link" data-act="none" hidden>Clear</button>
@@ -438,16 +538,28 @@ class TandoorRecipesCard extends HTMLElement {
     const total = this._recipes?.length ?? 0;
     const shown = this._shown();
     const picked = shown.filter((r) => this._selected.has(r.id)).length;
+    const narrowed = !!this._query || (!!this._articles && this._filter !== "all");
     root.querySelector(".sub").textContent = this._recipes === null ? "Loading the recipes…"
-      : `${this._space ? `${this._space} · ` : ""}${total} recipe${total === 1 ? "" : "s"}${this._query ? ` · ${shown.length} shown` : ""}`;
+      : `${this._space ? `${this._space} · ` : ""}${total} recipe${total === 1 ? "" : "s"}${narrowed ? ` · ${shown.length} shown` : ""}`;
     root.querySelector('[data-act="reload"]').disabled = this._busy;
     root.querySelector('[data-act="reload"]').classList.toggle("spin", this._recipes === null);
     root.querySelector('[data-act="clear"]').hidden = !this._query;
+    const filters = root.querySelector(".filters");
+    filters.hidden = !this._articles;
+    if (this._articles) {
+      const counts = { all: 0, none: 0, changed: 0, same: 0 };
+      for (const r of this._recipes || []) { counts.all += 1; counts[this._status_of(r).kind] += 1; }
+      filters.innerHTML = FILTERS.map(([key, label]) => `<button data-filter="${key}" class="${this._filter === key ? "on" : ""}"
+        ${this._busy ? "disabled" : ""}>${label} <span class="n">${counts[key]}</span></button>`).join("");
+    }
+    const jerr = root.querySelector(".joomla-err");
+    jerr.hidden = !this._joomlaError;
+    jerr.textContent = this._joomlaError;
     const allBox = root.querySelector(".all .box");
     allBox.classList.toggle("on", !!shown.length && picked === shown.length);
     allBox.classList.toggle("some", picked > 0 && picked < shown.length);
     allBox.innerHTML = icon(picked > 0 && picked < shown.length ? "minus" : "check");
-    root.querySelector(".all-label").textContent = this._query ? `Select the ${shown.length} shown` : "Select all";
+    root.querySelector(".all-label").textContent = narrowed ? `Select the ${shown.length} shown` : "Select all";
     root.querySelector(".all").disabled = this._busy || !shown.length;
     const count = root.querySelector(".count");
     count.hidden = !this._selected.size;
@@ -477,7 +589,13 @@ class TandoorRecipesCard extends HTMLElement {
   }
 
   _click(e) {
-    if (e.target.closest("a.open")) return; // the link opens Tandoor
+    if (e.target.closest("a.open, a.pill")) return; // the links open Tandoor or Joomla
+    const filter = e.target.closest("[data-filter]")?.dataset.filter;
+    if (filter) {
+      this._filter = filter;
+      this._renderList();
+      return void this._updateChrome();
+    }
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "reload") return void (this._busy || this._load());
     if (act === "clear") {

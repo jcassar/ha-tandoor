@@ -405,6 +405,9 @@ def recipe_summary(recipe: dict[str, Any], *, url: str) -> dict[str, Any]:
         "keywords": keywords,
         "ingredients": ingredients,
         "steps": steps,
+        # When the recipe last changed in Tandoor: kept with a copy (a Joomla article's note) to tell if it is
+        # still the same.
+        "updated_at": recipe.get("updated_at") or None,
     }
 
 

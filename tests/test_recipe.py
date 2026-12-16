@@ -193,6 +193,7 @@ def test_recipe_to_html_and_summary() -> None:
     assert summary["steps"] == ["Brown the beef.", "Layer <it>\nand bake."]
     assert summary["keywords"] == ["Dinner", "italian"]
     assert summary["image_url"] == "http://tandoor.test/media/recipes/lasagna.jpg"
+    assert summary["updated_at"] == (recipe.get("updated_at") or None)
 
 
 def test_recipe_to_html_minimal() -> None:

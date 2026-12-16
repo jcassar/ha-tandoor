@@ -38,6 +38,7 @@ RECIPES = [
         "waiting_time": 60,
         "servings": 6,
         "rating": 4,
+        "updated_at": "2026-12-16T10:12:13.456789-06:00",
     },
     {"id": 8, "name": "Chili", "description": None, "image": None, "keywords": []},
     {"name": "no id"},
@@ -64,11 +65,12 @@ async def test_recipes(hass: HomeAssistant, setup_integration: MockConfigEntry, 
     chili, lasagna = result["recipes"]
     assert chili == {
         "id": 8, "name": "Chili", "description": "", "keywords": [], "working_time": 0, "waiting_time": 0,
-        "servings": None, "rating": None, "url": f"{URL}/recipe/8", "image": None,
+        "servings": None, "rating": None, "updated_at": None, "url": f"{URL}/recipe/8", "image": None,
     }
     assert lasagna["keywords"] == ["Italian", "pasta"]
     assert lasagna["image"] == f"/api/tandoor/image/{setup_integration.entry_id}/7"
     assert lasagna["working_time"] == 45 and lasagna["servings"] == 6
+    assert lasagna["updated_at"] == "2026-12-16T10:12:13.456789-06:00"
     assert setup_integration.runtime_data.images == {7: RECIPES[0]["image"], 8: None}
 
 

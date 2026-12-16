@@ -83,7 +83,7 @@ sequence:
       image_folder: recipes
       access: registered
       alias: "{{ found.name | slugify | replace('_', '-') }}"
-      note: "Tandoor recipe {{ found.recipe_id }}"
+      note: "Tandoor recipe {{ found.recipe_id }} · {{ found.updated_at or '' }}"
     response_variable: article
   - if: "{{ notify | default(true) }}"
     then:
@@ -122,7 +122,16 @@ title: Recipes to Joomla                  # optional
 script: script.tandoor_recipe_to_joomla   # the script above
 height: 520                               # optional: the list's height before it scrolls
 space: Tandoor (Cassar Kitchen)           # optional: with more than one Tandoor space
+joomla_category: 10                       # optional: the Recipes category, for each recipe's status
 ```
+
+**Is it on Joomla, and still the same?** With `joomla_category` (and the Joomla integration 1.9 or newer), each
+recipe shows where it stands: **Not on Joomla**, **On Joomla** or **Unpublished** with the article's number (a
+click opens it), or **Changed in Tandoor** when the recipe was edited in Tandoor after it was sent. The filters
+above the list show only the recipes of one status: tick **Not on Joomla**, **Select all**, and push the rest in
+one go. The script writes the recipe's number and when it last changed in the article's note ("Tandoor recipe 14 ·
+2026-12-16T10:12:13-06:00"); that is how the card knows. For an article sent before the note had that time, the
+card compares the recipe's last change with the day the article was made.
 
 The pictures come through Home Assistant, as small thumbnails, so they show on the phone away from home too;
 Tandoor itself is not opened by the browser. The script needs the `recipe_id`, `notify` and `stop` parts shown

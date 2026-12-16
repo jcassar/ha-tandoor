@@ -75,6 +75,7 @@ async def ws_recipes(
                 "waiting_time": recipe.get("waiting_time") or 0,
                 "servings": recipe.get("servings"),
                 "rating": recipe.get("rating"),
+                "updated_at": recipe.get("updated_at") or None,
                 "url": runtime.client.recipe_url(recipe_id),
                 "image": IMAGE_URL.format(entry_id=entry.entry_id, recipe_id=recipe_id)
                 if recipe.get("image")
