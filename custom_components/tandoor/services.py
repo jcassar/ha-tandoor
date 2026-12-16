@@ -16,6 +16,7 @@ from typing import Any, NoReturn
 
 import voluptuous as vol
 
+from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import (
     HomeAssistant,
@@ -25,7 +26,8 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.util import dt as dt_util
 
 from .api import TandoorClient, TandoorError, TandoorResponseError
@@ -108,6 +110,7 @@ SEND_SHOPPING_SCHEMA = vol.Schema(
         vol.Required("to"): vol.All(cv.string, vol.Length(min=3, max=255)),
         vol.Optional("target"): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional("title"): vol.All(cv.string, vol.Length(max=100)),
+        vol.Optional("notification", default=True): cv.boolean,
     }
 )
 
@@ -402,24 +405,47 @@ async def get_recipe(client: TandoorClient, data: dict[str, Any]) -> dict[str, A
     return out
 
 
-def shopping_message(items: list[Any], title: str, link: str | None, bold: str = "") -> tuple[str, str]:
-    """The shopping list as a message: its title, and a line per item to buy ("• 2 kg potatoes"), the link last."""
+def shopping_message(items: list[Any], title: str, link: str | None, bold: str = "", tail: str = "") -> tuple[str, str]:
+    """The shopping list as a message: its title, and a line per item to buy ("• 2 kg potatoes"), then a closing
+    line and the link."""
     lines = sorted({item.summary.strip() for item in items if item.summary.strip()}, key=str.lower)
     head = f"{title} ({len(lines)} {'item' if len(lines) == 1 else 'items'})"
     body = "\n".join(f"• {line}" for line in lines) if lines else "Nothing to buy."
-    if link:
-        body += f"\n\n{link}"
+    end = "\n".join(part for part in (tail, link) if part)
+    if end:
+        body += f"\n\n{end}"
     return head, f"{bold}{head}{bold}\n{body}" if bold else body
+
+
+def _shopping_path(hass: HomeAssistant, entry: TandoorConfigEntry) -> str:
+    """The shopping list's page in Home Assistant: its To-do list."""
+    todo = next(
+        (e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id) if e.domain == "todo"),
+        None,
+    )
+    return f"/todo?entity_id={todo}" if todo else "/todo"
+
+
+def _outside(hass: HomeAssistant, path: str, fallback: str) -> str:
+    """A page of Home Assistant at its outside address (external URL, else Home Assistant Cloud), so that a link sent
+    to a phone opens away from home too; its home address, else Tandoor's page, when there is none."""
+    for kwargs in ({"allow_internal": False, "prefer_external": True}, {}):
+        try:
+            return get_url(hass, **kwargs) + path
+        except NoURLAvailableError:
+            continue
+    return fallback
 
 
 async def send_shopping_list(hass: HomeAssistant, entry: TandoorConfigEntry, data: dict[str, Any]) -> dict[str, Any]:
     """The items still to buy, sent to a phone: a notify entity (notify.iphone), a notify action
-    (notify.mobile_app_iphone, tapping the notification opens the list in Tandoor), or WhatsApp
-    (whatsapp.send_message, to the number or group in target)."""
+    (notify.mobile_app_iphone: a tap opens the list in the Home Assistant app), or WhatsApp (whatsapp.send_message,
+    to the number or group in target). The list is also put in Home Assistant's notifications (notification: true)."""
     runtime = entry.runtime_data
     await runtime.coordinator.async_refresh()
     items = runtime.coordinator.data.to_buy if runtime.coordinator.data else []
-    link = f"{runtime.client.url}/shopping"
+    path = _shopping_path(hass, entry)
+    link = _outside(hass, path, f"{runtime.client.url}/shopping")
     title = data.get("title") or "Shopping list"
     to = data["to"].strip()
     target = data.get("target")
@@ -437,17 +463,28 @@ async def send_shopping_list(hass: HomeAssistant, entry: TandoorConfigEntry, dat
             "notify", "send_message", {"entity_id": to, "title": head, "message": message}, blocking=True
         )
     elif hass.services.has_service(domain, service):
-        head, message = shopping_message(items, title, None if service.startswith("mobile_app_") else link)
+        app = service.startswith("mobile_app_")
+        head, message = shopping_message(
+            items, title, None if app else link, tail="Tap to open it in Home Assistant." if app else ""
+        )
         call: dict[str, Any] = {"title": head, "message": message}
         if target:
             call["target"] = target
-        if service.startswith("mobile_app_"):
-            # A tap on the notification opens the list (iOS: url, Android: clickAction).
-            call["data"] = {"url": link, "clickAction": link}
+        if app:
+            # A tap opens the list in the Home Assistant app, wherever the phone is (iOS: url, Android: clickAction).
+            call["data"] = {"url": path, "clickAction": path, "group": "tandoor-shopping"}
         await hass.services.async_call(domain, service, call, blocking=True)
     else:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="unknown_destination", translation_placeholders={"to": to}
+        )
+    if data.get("notification", True):
+        head, message = shopping_message(items, title, None)
+        persistent_notification.async_create(
+            hass,
+            f"{message}\n\n[Open the shopping list]({path})",
+            title=head,
+            notification_id=f"{DOMAIN}_shopping_{entry.entry_id}",
         )
     return {"items": len(items), "sent_to": to}
 

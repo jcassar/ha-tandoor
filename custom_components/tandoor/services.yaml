@@ -149,6 +149,10 @@ send_shopping_list:
       example: Shopping list
       selector:
         text:
+    notification:
+      default: true
+      selector:
+        boolean:
 
 get_recipe:
   fields:

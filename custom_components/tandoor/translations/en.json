@@ -272,7 +272,7 @@
     },
     "send_shopping_list": {
       "name": "Send the shopping list",
-      "description": "Sends what is still to buy to a phone: a notify entity or action (the Companion app), or WhatsApp.",
+      "description": "Sends what is still to buy to a phone (a notify entity or action, such as the Companion app, or WhatsApp) and puts it in Home Assistant's notifications.",
       "fields": {
         "config_entry_id": {
           "name": "Tandoor space",
@@ -289,6 +289,10 @@
         "title": {
           "name": "Title",
           "description": "The message's title (Shopping list when left out)."
+        },
+        "notification": {
+          "name": "In the notifications",
+          "description": "Also put the list in Home Assistant's notifications (on by default)."
         }
       }
     },

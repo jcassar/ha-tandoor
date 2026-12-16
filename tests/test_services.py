@@ -9,7 +9,12 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from unittest.mock import patch
+
 import pytest
+
+from homeassistant.components import persistent_notification
+from homeassistant.core_config import async_process_ha_core_config
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -418,22 +423,31 @@ async def test_send_shopping_list(
     entity = async_mock_service(hass, "notify", "send_message")
     whatsapp = async_mock_service(hass, "whatsapp", "send_message")
     hass.states.async_set("notify.iphone", "unknown")
+    await async_process_ha_core_config(hass, {"external_url": "https://ha.example.com"})
+    todo = "todo.tandoor_cassar_kitchen_shopping_list"
 
     answer = await act(hass, "send_shopping_list", {"to": "notify.mobile_app_iphone"})
     assert answer == {"items": 2, "sent_to": "notify.mobile_app_iphone"}
     sent = phone[0].data
     assert sent["title"] == "Shopping list (2 items)"
-    assert sent["message"] == "• 2 kg potatoes\n• milk"  # eggs are checked off
-    assert sent["data"]["url"] == f"{URL}/shopping"
+    # Eggs are checked off; a tap opens the To-do list in the app, wherever the phone is.
+    assert sent["message"] == "• 2 kg potatoes\n• milk\n\nTap to open it in Home Assistant."
+    assert sent["data"]["url"] == sent["data"]["clickAction"] == f"/todo?entity_id={todo}"
+    # And the list is in Home Assistant's notifications, with a link to it.
+    notes = persistent_notification._async_get_or_create_notifications(hass)
+    note = notes[f"{DOMAIN}_shopping_{setup_integration.entry_id}"]
+    assert note["title"] == "Shopping list (2 items)"
+    assert note["message"].endswith(f"[Open the shopping list](/todo?entity_id={todo})")
 
     await act(hass, "send_shopping_list", {"to": "notify.iphone", "title": "Groceries"}, response=False)
     assert entity[0].data["entity_id"] == "notify.iphone"
     assert entity[0].data["title"] == "Groceries (2 items)"
-    assert entity[0].data["message"].endswith(f"\n\n{URL}/shopping")
+    assert entity[0].data["message"].endswith(f"\n\nhttps://ha.example.com/todo?entity_id={todo}")
 
     await act(hass, "send_shopping_list", {"to": "whatsapp.send_message", "target": "15125550123"})
     assert whatsapp[0].data["target"] == ["15125550123"]
     assert whatsapp[0].data["message"].startswith("*Shopping list (2 items)*\n• 2 kg potatoes")
+    assert whatsapp[0].data["message"].endswith("https://ha.example.com/todo?entity_id=" + todo)
 
     with pytest.raises(ServiceValidationError) as err:
         await act(hass, "send_shopping_list", {"to": "whatsapp"})
@@ -441,6 +455,25 @@ async def test_send_shopping_list(
     with pytest.raises(ServiceValidationError) as err:
         await act(hass, "send_shopping_list", {"to": "notify.nobody"})
     assert err.value.translation_key == "unknown_destination"
+
+
+async def test_send_shopping_list_addresses(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, setup_integration: MockConfigEntry
+) -> None:
+    """No outside address: the home one; none at all: Tandoor's page. notification: false leaves the notifications."""
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    from custom_components.tandoor import services
+
+    entity = async_mock_service(hass, "notify", "send_message")
+    hass.states.async_set("notify.iphone", "unknown")
+    with patch.object(services, "get_url", side_effect=[services.NoURLAvailableError, "http://192.168.1.2:8123"]):
+        await act(hass, "send_shopping_list", {"to": "notify.iphone", "notification": False}, response=False)
+    assert "\n\nhttp://192.168.1.2:8123/todo?entity_id=" in entity[0].data["message"]
+    with patch.object(services, "get_url", side_effect=services.NoURLAvailableError):
+        await act(hass, "send_shopping_list", {"to": "notify.iphone", "notification": False}, response=False)
+    assert entity[1].data["message"].endswith(f"\n\n{URL}/shopping")
+    assert not persistent_notification._async_get_or_create_notifications(hass)
 
 
 async def test_shopping_message_empty() -> None:
