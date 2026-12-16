@@ -1,0 +1,22 @@
+{
+  "entity": {
+    "calendar": {
+      "meal_plan": { "default": "mdi:calendar-month" }
+    },
+    "sensor": {
+      "recipes": { "default": "mdi:book-open-variant" },
+      "meals_today": { "default": "mdi:silverware-fork-knife" },
+      "next_meal": { "default": "mdi:food" },
+      "shopping_list": { "default": "mdi:cart" }
+    },
+    "todo": {
+      "shopping": { "default": "mdi:cart-outline" }
+    }
+  },
+  "services": {
+    "import_recipe": { "service": "mdi:book-plus" },
+    "add_to_meal_plan": { "service": "mdi:calendar-plus" },
+    "add_to_shopping_list": { "service": "mdi:cart-plus" },
+    "get_recipes": { "service": "mdi:book-search" }
+  }
+}

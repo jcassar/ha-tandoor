@@ -1,0 +1,58 @@
+"""The Tandoor Recipes integration: your recipes, meal plan and shopping list in Home Assistant.
+
+Copyright (c) 2026 Cassar & Son Industries L.L.C.
+SPDX-License-Identifier: GPL-3.0-or-later
+"""
+
+from __future__ import annotations
+
+from homeassistant.const import CONF_API_TOKEN, CONF_URL, Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
+
+from .api import TandoorAuthError, TandoorClient, TandoorError
+from .const import DOMAIN
+from .coordinator import TandoorConfigEntry, TandoorCoordinator, TandoorRuntime
+from .services import async_setup_services
+
+PLATFORMS: list[Platform] = [Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Registers the actions (tandoor.import_recipe and the others)."""
+    async_setup_services(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: TandoorConfigEntry) -> bool:
+    """Connects to one Tandoor space."""
+    client = TandoorClient(
+        async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_API_TOKEN]
+    )
+    try:
+        space = await client.async_get_space()
+    except TandoorAuthError as err:
+        raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="auth_failed") from err
+    except TandoorError as err:
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN,
+            translation_key="cannot_connect",
+            translation_placeholders={"error": str(err)},
+        ) from err
+    version = await client.async_get_version()
+    coordinator = TandoorCoordinator(hass, entry, client)
+    entry.runtime_data = TandoorRuntime(
+        client=client, space=space, version=version, coordinator=coordinator
+    )
+    await coordinator.async_config_entry_first_refresh()
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: TandoorConfigEntry) -> bool:
+    """Disconnects."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

@@ -1,0 +1,148 @@
+# Copyright (c) 2026 Cassar & Son Industries L.L.C.
+# SPDX-License-Identifier: GPL-3.0-or-later
+import_recipe:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: tandoor
+    url:
+      example: "https://www.example.com/best-lasagna"
+      selector:
+        text:
+          type: url
+    html:
+      example: "<h2>Ingredients</h2><ul><li>2 cups flour</li></ul><h2>Directions</h2><ol><li>Mix.</li></ol>"
+      selector:
+        text:
+          multiline: true
+    json:
+      selector:
+        object:
+    name:
+      example: "Grandma's lasagna"
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true
+    ingredients:
+      example: "['2 cups flour', '1 tsp salt']"
+      selector:
+        text:
+          multiple: true
+    steps:
+      example: "['Mix the flour and the salt.', 'Bake 20 minutes.']"
+      selector:
+        text:
+          multiple: true
+          multiline: true
+    servings:
+      selector:
+        number:
+          min: 1
+          max: 1000
+          mode: box
+    image_url:
+      selector:
+        text:
+          type: url
+    source_url:
+      selector:
+        text:
+          type: url
+    keywords:
+      example: "['Joomla', 'Dinner']"
+      selector:
+        text:
+          multiple: true
+    skip_duplicates:
+      default: true
+      selector:
+        boolean:
+
+add_to_meal_plan:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: tandoor
+    recipe_id:
+      selector:
+        number:
+          min: 1
+          max: 100000000
+          mode: box
+    title:
+      example: "Leftovers"
+      selector:
+        text:
+    date:
+      selector:
+        date:
+    to_date:
+      selector:
+        date:
+    meal_type:
+      example: "Dinner"
+      selector:
+        text:
+    servings:
+      selector:
+        number:
+          min: 0.1
+          max: 1000
+          step: 0.1
+          mode: box
+    note:
+      selector:
+        text:
+          multiline: true
+    add_to_shopping_list:
+      default: false
+      selector:
+        boolean:
+
+add_to_shopping_list:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: tandoor
+    recipe_id:
+      selector:
+        number:
+          min: 1
+          max: 100000000
+          mode: box
+    servings:
+      selector:
+        number:
+          min: 0.1
+          max: 1000
+          step: 0.1
+          mode: box
+    items:
+      example: "['2 kg potatoes', 'milk']"
+      selector:
+        text:
+          multiple: true
+
+get_recipes:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: tandoor
+    query:
+      example: "lasagna"
+      selector:
+        text:
+    limit:
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box

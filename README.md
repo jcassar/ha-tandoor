@@ -1,0 +1,92 @@
+<!-- Copyright (c) 2026 Cassar & Son Industries L.L.C. SPDX-License-Identifier: GPL-3.0-or-later -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/logo_wordmark_dark.png">
+  <img alt="Tandoor Recipes for Home Assistant" src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/logo_wordmark.png">
+</picture>
+
+# What's for dinner, in Home Assistant 🍲
+
+Your recipes, your meal plan and your shopping list live in Tandoor Recipes. This brings them into Home Assistant:
+tonight's dinner on the kitchen tablet, the shopping list on your phone's To-do list, and any recipe, from a web
+page or from your own intranet, sent to Tandoor by an automation.
+
+Talks straight to your own Tandoor. No cloud, no YAML.
+
+[![Latest release](https://img.shields.io/github/release/jcassar/ha-tandoor.svg)](https://github.com/jcassar/ha-tandoor/releases)
+[![Validate](https://github.com/jcassar/ha-tandoor/actions/workflows/validate.yaml/badge.svg)](https://github.com/jcassar/ha-tandoor/actions/workflows/validate.yaml)
+[![Tests](https://github.com/jcassar/ha-tandoor/actions/workflows/tests.yaml/badge.svg)](https://github.com/jcassar/ha-tandoor/actions/workflows/tests.yaml)
+[![Home Assistant 2026.2 or newer](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-41bdf5.svg)](https://github.com/jcassar/ha-tandoor/blob/main/docs/installation.md)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](https://github.com/jcassar/ha-tandoor/blob/main/LICENSE)
+
+## Sound familiar?
+
+- It's 5 pm and nobody remembers what the meal plan said.
+- The shopping list is in Tandoor, but at the store you open the phone's list, and it's not there.
+- Grandma's lasagna is an article on the family site. Getting it into Tandoor means typing it all again.
+
+## What you get
+
+**🍽️ Today's meals and the next one.** A sensor for the meals planned today, with their recipes and links, and one
+for the next meal: tonight's dinner until its time has passed, then tomorrow's breakfast. Put it on the kitchen
+dashboard, or have Home Assistant say it at 5 pm.
+[Devices and entities](https://github.com/jcassar/ha-tandoor/blob/main/docs/entities.md)
+
+**🗓️ The meal plan as a calendar.** Every planned meal in Home Assistant's calendar, at its meal type's time
+(Dinner at 18:30) or all day. Any month, not just this week.
+
+**🛒 The shopping list as a To-do list.** Tick items off from the phone, the watch or a voice assistant, and
+Tandoor knows. Add "2 kg potatoes" and Tandoor files it as 2 kg of potatoes.
+
+**📥 Recipes in, from anywhere.** `tandoor.import_recipe` takes a web page's address, a page's HTML, schema.org
+recipe data, or just a name, ingredients and steps. A page with no recipe markup, such as an article on your own
+site, is read by its **Ingredients** and **Directions** headings. The picture comes too. A recipe Tandoor already
+has is not added twice.
+[Actions](https://github.com/jcassar/ha-tandoor/blob/main/docs/actions.md)
+
+**📰 From your Joomla site to Tandoor.** With the [Joomla integration](https://github.com/jcassar/ha-joomla), one
+script sends an article to Tandoor, or every new article in your Recipes category as it is published.
+[Joomla to Tandoor](https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md)
+
+**🧑‍🍳 Plan and shop from automations.** Put a recipe on the meal plan, its ingredients on the shopping list, or
+find recipes by name, all from automations, scripts and the voice assistant.
+
+## Safe to try
+
+- **Free and open source.** GPL-3.0 licensed, no account, nothing leaves your network.
+- **Your token, your rights.** It uses a Tandoor API token you make, and can do only what that token's user can.
+- **Easy to remove.** Delete the integration, and its device and entities go with it. Delete the token in Tandoor.
+
+> **This is not part of the Home Assistant project, and it is not made by the Tandoor Recipes project.** It is a
+> community project, not made, endorsed or supported by either, and it comes as-is, without warranty. Tandoor is
+> the Tandoor Recipes project's name; it is used only to say which application this works with.
+
+## Get it
+
+You need Home Assistant 2026.2 or newer, and Tandoor Recipes 2.x on your network.
+
+[![Open this repository in the Marketplace of your Home Assistant.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jcassar&repository=ha-tandoor&category=integration)
+
+1. **Make a token in Tandoor**: your name at the top right → **Settings → API → New**, scope **read write**.
+2. **Install** Tandoor Recipes from the Marketplace of your Home Assistant.
+3. **Add the integration**: Settings → Devices & services → Add integration → **Tandoor Recipes**. Enter Tandoor's
+   address, for example `http://192.168.1.10:8080`, and paste the token.
+
+Done. Your Tandoor space is in Settings → Devices & services → Tandoor Recipes.
+[Installation and setup, step by step](https://github.com/jcassar/ha-tandoor/blob/main/docs/installation.md)
+
+## More
+
+- **Something not working?** The [troubleshooting page](https://github.com/jcassar/ha-tandoor/blob/main/docs/troubleshooting.md)
+  covers the usual suspects; for the rest, [open an issue](https://github.com/jcassar/ha-tandoor/issues).
+- **Documentation:** [entities](https://github.com/jcassar/ha-tandoor/blob/main/docs/entities.md),
+  [actions](https://github.com/jcassar/ha-tandoor/blob/main/docs/actions.md),
+  [Joomla to Tandoor](https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md),
+  [installation](https://github.com/jcassar/ha-tandoor/blob/main/docs/installation.md),
+  [troubleshooting](https://github.com/jcassar/ha-tandoor/blob/main/docs/troubleshooting.md).
+- **Privacy:** the diagnostics download leaves out the token and the space owner's details.
+- **Contributing:** start with the [development guide](https://github.com/jcassar/ha-tandoor/blob/main/docs/development.md).
+- **License:** Copyright (C) JP Cassar, Cassar & Son Industries L.L.C. This program is free software: you can
+  redistribute it and/or modify it under the terms of the
+  [GNU General Public License](https://github.com/jcassar/ha-tandoor/blob/main/LICENSE) as published by the Free
+  Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed
+  in the hope that it will be useful, but WITHOUT ANY WARRANTY.

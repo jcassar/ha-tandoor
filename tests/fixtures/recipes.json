@@ -1,0 +1,4 @@
+{"count": 42, "next": "http://tandoor.test/api/recipe/?page=2", "previous": null, "results": [
+ {"id": 7, "name": "Lasagna", "description": "Layers of pasta, sauce and cheese", "image": null, "keywords": [{"id": 1, "label": "Dinner", "name": "dinner"}], "working_time": 30, "waiting_time": 60, "rating": 4.5, "last_cooked": "2026-12-01T18:00:00+00:00", "servings": 6},
+ {"id": 8, "name": "Chili", "description": null, "image": null, "keywords": [], "working_time": 20, "waiting_time": 120, "rating": null, "last_cooked": null, "servings": 8}
+]}

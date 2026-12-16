@@ -1,0 +1,5 @@
+[
+ {"id": 101, "food": {"id": 1, "name": "potatoes"}, "unit": {"id": 1, "name": "kg"}, "amount": 2.0, "checked": false, "list_recipe_data": null},
+ {"id": 102, "food": {"id": 2, "name": "milk"}, "unit": null, "amount": 0, "checked": false, "list_recipe_data": {"id": 5, "recipe_name": "Lasagna"}},
+ {"id": 103, "food": {"id": 3, "name": "eggs"}, "unit": null, "amount": 12.0, "checked": true, "list_recipe_data": null}
+]

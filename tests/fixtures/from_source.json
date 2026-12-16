@@ -1,0 +1,14 @@
+{"recipe": {
+  "name": "Pancakes", "description": "Fluffy", "servings": 4, "servings_text": "4 pancakes", "working_time": 10, "waiting_time": 5,
+  "source_url": "https://recipes.example/pancakes", "image_url": "https://recipes.example/pancakes.jpg", "internal": true,
+  "keywords": [{"id": null, "label": "Breakfast", "name": "Breakfast", "import_keyword": true}, {"id": null, "label": "skip", "name": "skip", "import_keyword": false}],
+  "steps": [
+    {"instruction": "Mix everything.", "show_ingredients_table": true, "ingredients": [
+      {"amount": 2, "food": {"name": "flour"}, "unit": {"name": "cup"}, "note": "sifted", "original_text": "2 cups flour, sifted"},
+      {"amount": 0, "food": {"name": "salt"}, "unit": {"name": ""}, "note": "", "original_text": "salt"},
+      {"amount": 1, "food": {"name": ""}, "unit": null, "note": "", "original_text": "1 mystery thing"},
+      {"amount": 1, "food": null, "unit": null, "note": "", "original_text": ""}
+    ]},
+    {"instruction": "Fry.", "ingredients": []}
+  ]},
+ "recipe_id": null, "images": ["https://recipes.example/pancakes.jpg"], "error": false, "msg": "", "duplicates": []}

@@ -1,0 +1,5 @@
+[
+ {"id": 3, "name": "Dinner", "order": 2, "time": "18:30:00", "color": "#3366cc"},
+ {"id": 1, "name": "Breakfast", "order": 0, "time": null, "color": null},
+ {"id": 2, "name": "Lunch", "order": 1, "time": null, "color": null}
+]
