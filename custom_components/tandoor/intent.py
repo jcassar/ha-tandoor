@@ -1,7 +1,7 @@
 """The voice intent TandoorWhatsFor: "what's for dinner?", for any voice assistant of Home Assistant.
 
 An AI voice assistant (Google AI, OpenAI, Ollama ... with "Assist" control) gets it as a tool, with its description,
-and calls it with the question in plain words. Home Assistant's own assistant matches sentences instead: the
+and calls it with the question in plain words: by itself up to Home Assistant 2026.11, through llm.py from 2026.12. Home Assistant's own assistant matches sentences instead: the
 "What's for dinner" blueprint (blueprints/) gives it the sentences. The answer comes from whatsfor.py.
 
 Copyright (c) 2026 Cassar & Son Industries L.L.C.

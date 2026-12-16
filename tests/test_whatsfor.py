@@ -374,3 +374,27 @@ async def test_blueprint_alexa_script_echo(
         "target": "media_player.kitchen_echo",
         "data": {"type": "tts"},
     }
+
+
+async def test_llm_tool(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, planned: None, freezer: FrozenDateTimeFactory
+) -> None:
+    """Home Assistant 2026.12 and later: AI assistants get tandoor__whats_for from llm.py, and it answers."""
+    pytest.importorskip("homeassistant.components.llm")
+    from homeassistant.helpers import llm  # noqa: PLC0415
+
+    from custom_components.tandoor.llm import async_get_tools  # noqa: PLC0415
+
+    freezer.move_to(dt_util.start_of_local_day() + timedelta(hours=9))
+    for component in ("homeassistant", "intent", "llm"):
+        assert await async_setup_component(hass, component, {})
+    await hass.async_block_till_done()
+    context = llm.LLMContext("test", Context(), "en", "conversation", None)
+    api = await llm.async_get_api(hass, llm.LLM_API_ASSIST, context)
+    tool = next(t for t in api.tools if t.name == "tandoor__whats_for")
+    assert tool.integration == "tandoor" and tool.annotations.read_only
+    result = await api.async_call_tool(llm.ToolInput("tandoor__whats_for", {"question": "dinner tomorrow"}))
+    assert "Tomorrow's dinner is Tacos, at 6:30 PM." in str(result)
+    assert async_get_tools(hass, context, "other_api") is None
+    await hass.config_entries.async_unload(setup_integration.entry_id)
+    assert async_get_tools(hass, context, llm.LLM_API_ASSIST) is None
