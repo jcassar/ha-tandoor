@@ -145,7 +145,13 @@ German, Portuguese and Dutch; a recipe too short to tell is shown as written. Wi
 data, the recipe says it could not be translated and is shown as written.
 
 The recipe's texts go to the AI task you set up, so to its service when it is a cloud one. With `translate: false`,
-a recipe in another language waits for a tap on **Translate**. The meals card's recipes take the same options.
+a recipe in another language waits for a tap on **Translate**.
+
+The meals card does the same for its meals: a meal of a recipe in another language shows its name, description and
+keywords in yours, with a small translate mark (Translated from French), and opens translated. A meal with its own
+title in Tandoor keeps that title. It takes the same `translate` and `ai_task` options; with `translate: false`,
+its meals show as written. The Tandoor card's code does the translating, so it must be loaded too, as it is when
+the integration is set up.
 
 ### Cook mode
 

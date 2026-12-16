@@ -4,12 +4,15 @@
  *   type: custom:tandoor-meals-card
  *   title: Meals                  # optional: "Today's meals" on today, "Meals" on the other days otherwise
  *   space: ...                    # optional: a config entry ID or title, when there are several spaces
+ *   translate: true               # optional: false to show a recipe in another language as written
+ *   ai_task: ai_task.xxx           # optional: the AI task that translates
  *
  * The header says which day is shown; the strip of days below it, the arrows and Today move from day to day (a dot
  * marks the days with meals). Each meal shows its recipe's picture, its meal type and time, the recipe's name,
  * description, times and servings, and the meal's note; a meal over several days shows on each of them. A tap on a
  * meal opens its recipe as the Tandoor card shows it (tandoor-recipe-dialog): servings, Cook, Shopping list. Today, the
  * next meal is marked, and the meals already past are dimmed.
+ * A meal of a recipe in another language shows in the user's, translated by an AI task (tandoor-card.js).
  *
  * Planning: drag a recipe from the recipe card (tandoor-recipes-card) onto a day of the strip, or onto the day shown;
  * or press + (on a phone, where nothing drags) and search for one. A short form then asks the meal type, servings, a
@@ -31,6 +34,7 @@
  */
 
 const MEAL_ICONS = {
+  translate: "M12.87,15.07L10.33,12.56L10.36,12.53C12.1,10.59 13.34,8.36 14.07,6H17V4H10V2H8V4H1V6H12.17C11.5,7.92 10.44,9.75 9,11.35C8.07,10.32 7.3,9.19 6.69,8H4.69C5.42,9.63 6.42,11.17 7.67,12.56L2.58,17.58L4,19L9,14L12.11,17.11L12.87,15.07M18.5,10H16.5L12,22H14L15.12,19H19.87L21,22H23L18.5,10M15.88,17L17.5,12.67L19.12,17H15.88Z",
   left: "M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z",
   right: "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z",
   refresh: "M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z",
@@ -165,6 +169,7 @@ const MEALS_STYLE = `
     color: var(--secondary-text-color); }
   .meta span { display: inline-flex; align-items: center; gap: 4px; }
   .meta .icon { width: 15px; height: 15px; }
+  .meta .tr { color: var(--primary-color, #03a9f4); margin-left: auto; }
   .chip { padding: 1px 8px; border-radius: 9px; background: rgba(127,127,127,.14); white-space: nowrap; }
   .note { display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; font-size: .82rem; font-style: italic;
     color: var(--primary-text-color); opacity: .85; }
@@ -478,6 +483,12 @@ class TandoorMealsCard extends HTMLElement {
   }
 
   _mealHtml(m, state, day) {
+    // A recipe in another language, in the user's: its name (unless the meal has its own title), description, keywords.
+    const tr = m.recipe_id ? this._tiles?.get(m.recipe_id) : null;
+    if (tr) {
+      m = { ...m, description: tr.description ?? m.description, keywords: tr.keywords || m.keywords,
+        name: m.name === tr.original ? tr.name || m.name : m.name };
+    }
     const times = [mminutes(m.working_time), m.waiting_time ? `${mminutes(m.waiting_time)} wait` : ""].filter(Boolean).join(" · ");
     const chips = (m.keywords || []).filter((k) => !MSITE.test(k)).slice(0, 2).map((k) => `<span class="chip">${mesc(k)}</span>`).join("");
     const short = (d) => mesc(this._fmt(d, { weekday: "short", month: "short", day: "numeric" }));
@@ -495,7 +506,8 @@ class TandoorMealsCard extends HTMLElement {
           <div class="name">${mesc(m.name)}</div>
           ${m.description ? `<div class="desc">${mesc(m.description)}</div>` : ""}
           ${times || m.servings || chips || until ? `<div class="meta">${times ? `<span>${micon("clock")}${mesc(times)}</span>` : ""}${
-            m.servings ? `<span>${micon("people")}${mesc(Number(m.servings))}</span>` : ""}${until}${chips}</div>` : ""}
+            m.servings ? `<span>${micon("people")}${mesc(Number(m.servings))}</span>` : ""}${until}${chips}${
+            tr ? `<span class="tr" title="Translated from ${mesc(this._langName(tr.from))}">${micon("translate")}</span>` : ""}</div>` : ""}
           ${m.note ? `<div class="note">${micon("note")}<span>${mesc(m.note)}</span></div>` : ""}
         </div>
       </div>`;
@@ -521,6 +533,28 @@ class TandoorMealsCard extends HTMLElement {
     const nowHHMM = (() => { const n = new Date(); return `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`; })();
     const past = (m) => day < this._today || (isToday && m.id !== next && !!m.time && m.time < nowHHMM);
     return `<div class="meals">${meals.map((m) => this._mealHtml(m, m.id === next ? "next" : past(m) ? "past" : "", day)).join("")}</div>`;
+  }
+
+  _langName(code) {
+    return window.tandoorLanguageName ? window.tandoorLanguageName(code, this._hass?.language) : code;
+  }
+
+  /** The shown day's recipes in another language, translated (tandoor-card.js asks Home Assistant's AI task); each
+   * recipe asked once, the card drawn again as their translations come. */
+  _translateTiles(day) {
+    if (this._config.translate === false || !window.tandoorRecipeInLanguage || !this._meals || this._error) return;
+    this._tiles = this._tiles || new Map();
+    this._asked = this._asked || new Set();
+    for (const m of this._mealsOn(day)) {
+      if (!m.recipe_id || this._asked.has(m.recipe_id)) continue;
+      this._asked.add(m.recipe_id);
+      window.tandoorRecipeInLanguage(this._hass, m.recipe_id, { space: this._config.space, aiTask: this._config.ai_task })
+        .then((tr) => {
+          if (!tr) return void this._asked.delete(m.recipe_id); // asked again later (tandoor-card.js keeps the answer)
+          this._tiles.set(m.recipe_id, tr);
+          if (!this._sheet) this._render();
+        });
+    }
   }
 
   _render() {
@@ -568,6 +602,7 @@ class TandoorMealsCard extends HTMLElement {
     root.querySelector('[data-act="reload"]').classList.toggle("spin", this._meals === null);
     root.querySelector(".strip").innerHTML = this._stripHtml(day);
     root.querySelector(".content").innerHTML = this._bodyHtml(day);
+    this._translateTiles(day);
     root.querySelector(".drophint").textContent = `Drop on a day, or here for ${this._fmt(day, { weekday: "long", month: "short", day: "numeric" })}`;
     const cart = root.querySelector('[data-act="cart"]');
     const count = this._shopping?.count || 0;

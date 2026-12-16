@@ -51,7 +51,7 @@ recipe import; unfolded, it searches your recipes and opens one to cook from: in
 want, struck out as you go, and the steps, numbered. Cook mode puts a recipe over a kitchen tablet's whole screen, a
 step at a time in large text, with timers to start with a tap, amounts in cups and grams alike, and the screen kept
 on. A recipe in another language comes in yours, translated by your Home Assistant's AI task (French → English),
-the original a tap away. And a ready-made Recipes dashboard to paste in.
+the original a tap away, and so do the meals planned with it. And a ready-made Recipes dashboard to paste in.
 [Cards](https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md#tandoor)
 
 <p align="center">

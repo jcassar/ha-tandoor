@@ -1056,6 +1056,38 @@ class TandoorRecipeDialog extends HTMLElement {
 }
 
 if (!customElements.get("tandoor-recipe")) customElements.define("tandoor-recipe", TandoorRecipe);
+
+/** For the meals card's tiles: a recipe's name, description and keywords in the user's language, with the language it
+ * is written in ({from, to, name, description, keywords}); null when it is already in the user's language or cannot be
+ * translated. Asked once per page and recipe: Home Assistant keeps the translation, shared with the recipe view. */
+const TC_TILES = new Map();
+const TC_TILE_RETRY_MS = 15 * 60 * 1000;
+function tcRecipeInLanguage(hass, id, { space, aiTask } = {}) {
+  const to = String(hass.language || hass.locale?.language || "en").slice(0, 2).toLowerCase();
+  const key = `${space || ""}|${id}|${to}`;
+  const kept = TC_TILES.get(key);
+  if (kept && !(kept.failed && Date.now() - kept.failed > TC_TILE_RETRY_MS)) return kept.answer;
+  const send = (type, extra) => hass.connection.sendMessagePromise({ type, ...extra, ...(space ? { space } : {}) });
+  const entry = { failed: 0 };
+  entry.answer = (async () => {
+    try {
+      const recipe = await send("tandoor/recipe", { recipe_id: id });
+      const from = tclang([recipe.name, recipe.description, ...recipe.steps.map((st) => st.instruction)].join(" "));
+      if (!from || from === to) return null;
+      const extra = { recipe_id: id, language: to, from };
+      if (aiTask) extra.entity_id = aiTask;
+      const t = await send("tandoor/translate", extra);
+      return { from, to, name: t.name, original: recipe.name, description: t.description, keywords: t.keywords };
+    } catch (err) {
+      entry.failed = Date.now(); // tried again later, not at every refresh
+      return null;
+    }
+  })();
+  TC_TILES.set(key, entry);
+  return entry.answer;
+}
+window.tandoorRecipeInLanguage = tcRecipeInLanguage;
+window.tandoorLanguageName = (code, shownIn) => tclangname(code, shownIn);
 if (!customElements.get("tandoor-recipe-dialog")) {
   customElements.define("tandoor-recipe-dialog", TandoorRecipeDialog);
   window.tandoorOpenRecipe = (hass, id, options) => TandoorRecipeDialog.open(hass, id, options);
