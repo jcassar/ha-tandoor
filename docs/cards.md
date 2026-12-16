@@ -70,6 +70,10 @@ When the shopping list has something left to buy, a cart shows in the card's hea
 lists them, with the recipe each comes from; **Open the list** goes to its To-do list (Settings → the Tandoor
 shopping list), where they are checked off, here or in the Home Assistant app on a phone.
 
+<p align="center">
+  <img width="520" alt="The shopping list from the meals card: seven items to buy, each with the recipe it comes from, then Send to a phone: a WhatsApp number and a green WhatsApp button, or as a notification to iPhone or iPad, and Sent to WhatsApp." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_shopping.jpg">
+</p>
+
 **Send to a phone** sends what is still to buy (`tandoor.send_shopping_list`). When the WhatsApp integration is
 installed, WhatsApp comes first: give the number (with its country code) or the group once, the device remembers
 it; the message links to the list at Home Assistant's outside address. Each phone with the Home Assistant app is a
@@ -97,7 +101,7 @@ needs a Home Assistant user allowed to call actions (an administrator, or a user
 ## Tandoor
 
 <p align="center">
-  <img width="640" alt="The Tandoor card with Air Fryer Chicken Quarters open: its picture, times, keywords, a servings stepper at 2 and a Shopping list button, then the ingredients beside the numbered steps." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_tandoor.jpg">
+  <img width="640" alt="The Tandoor card with Air Fryer Chicken Quarters open: its picture, description, times and keywords, a servings stepper at 2 beside the Cook and Shopping list buttons, then the ingredients and the numbered steps." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_tandoor.jpg">
 </p>
 
 Tandoor itself, in a dashboard. Folded, it is a bar: the space and how many recipes it has, and shortcuts to

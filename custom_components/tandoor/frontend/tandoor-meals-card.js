@@ -259,8 +259,8 @@ const MEALS_STYLE = `
   .feedrow { display: flex; gap: 8px; }
   .send { margin-top: 18px; }
   .send h3 { margin: 0 0 8px; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color); }
-  .sendrow input { font-family: inherit !important; font-size: .9rem !important; }
-  .btn.wa { background: #25d366; color: #fff; border: 0 !important; }
+  .feedrow.sendrow input { font-family: inherit !important; font-size: .95rem !important; }
+  .feedrow.sendrow .btn.wa { background: #25d366; color: #fff; border: 0; }
   .btn:disabled { opacity: .55; cursor: default; }
   .or { margin: 12px 0 8px; font-size: .8rem; color: var(--secondary-text-color); }
   .phones { display: flex; flex-wrap: wrap; gap: 8px; }

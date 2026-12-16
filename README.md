@@ -36,8 +36,8 @@ already there, and whether it changed in Tandoor since.</sub></p>
 ## What you get
 
 **🍽️ Today's meals and the next one.** A dashboard card with today's meals and their recipes' pictures, the next
-one marked, and any other day a tap away. Drag a recipe onto a day to plan it in Tandoor, and a cart shows what is
-left to buy. Sensors too: the meals planned today, and the next meal (tonight's dinner
+one marked, and any other day a tap away. Tap a meal to open its recipe, ready to cook. Drag a recipe onto a day to
+plan it in Tandoor, and a cart shows what is left to buy. Sensors too: the meals planned today, and the next meal (tonight's dinner
 until its time has passed, then tomorrow's breakfast), for automations, or to have Home Assistant say it at 5 pm.
 [Cards](https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md) ·
 [Devices and entities](https://github.com/jcassar/ha-tandoor/blob/main/docs/entities.md)
@@ -49,9 +49,16 @@ until its time has passed, then tomorrow's breakfast), for automations, or to ha
 **📖 Tandoor, in a dashboard.** A card that folds into a bar of shortcuts to Tandoor's meal plan, shopping list and
 recipe import; unfolded, it searches your recipes and opens one to cook from: ingredients scaled to the servings you
 want, struck out as you go, and the steps, numbered. Cook mode puts a recipe over a kitchen tablet's whole screen, a
-step at a time in large text, with timers to start with a tap and the screen kept on. And a ready-made Recipes
-dashboard to paste in.
+step at a time in large text, with timers to start with a tap, amounts in cups and grams alike, and the screen kept
+on. And a ready-made Recipes dashboard to paste in.
 [Cards](https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md#tandoor)
+
+<p align="center">
+  <img width="300" alt="The Tandoor card with Air Fryer Chicken Quarters open: its picture, description, times and keywords, a servings stepper at 2 beside the Cook and Shopping list buttons, then the ingredients and the numbered steps." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_tandoor.jpg">
+  &nbsp;
+  <img width="500" alt="Cook mode on a tablet: Algerian Couscous, step 2 of 6, in large text, with 20 minutes underlined as a timer to start; three timers at the top, each with a dial that empties as it runs." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_cook.png">
+</p>
+<p align="center"><sub>A recipe in the Tandoor card, and in cook mode on the kitchen tablet.</sub></p>
 
 **🗓️ The meal plan as a calendar, on your phone too.** Every planned meal in Home Assistant's calendar, at its
 meal's time (Dinner at 18:30) or all day, any month. Subscribe from your phone or Google Calendar, and the meal plan
@@ -62,8 +69,14 @@ dinner is Lasagna, at 6 PM." Meals announced on your speakers before their time,
 nothing is planned for tomorrow. Ready-made blueprints, one click to import.
 [Voice](https://github.com/jcassar/ha-tandoor/blob/main/docs/voice.md)
 
-**🛒 The shopping list as a To-do list.** Tick items off from the phone, the watch or a voice assistant, and
-Tandoor knows. Add "5 lb potatoes" and Tandoor files it as 5 lb of potatoes.
+**🛒 The shopping list as a To-do list, and on your phone.** Tick items off from the phone, the watch or a voice
+assistant, and Tandoor knows. Add "5 lb potatoes" and Tandoor files it as 5 lb of potatoes. Going to the store?
+Send the list to WhatsApp, or as a notification that opens it in the Home Assistant app.
+[Actions](https://github.com/jcassar/ha-tandoor/blob/main/docs/actions.md)
+
+<p align="center">
+  <img width="420" alt="The shopping list from the meals card: seven items to buy, each with the recipe it comes from, then Send to a phone: a WhatsApp number and a green WhatsApp button, or as a notification to iPhone or iPad." src="{R}screenshot_shopping.jpg">
+</p>
 
 **📥 Recipes in, from anywhere.** `tandoor.import_recipe` takes a web page's address, a page's HTML, schema.org
 recipe data, or just a name, ingredients and steps. A page with no recipe markup, such as an article on your own
@@ -89,7 +102,8 @@ find recipes by name, all from automations, scripts and the voice assistant.
 
 ## Safe to try
 
-- **Free and open source.** GPL-3.0 licensed, no account, nothing leaves your network.
+- **Free and open source.** GPL-3.0 licensed, no account, nothing leaves your network but the shopping lists you
+  send to a phone.
 - **Your token, your rights.** It uses a Tandoor API token you make, and can do only what that token's user can.
 - **Easy to remove.** Delete the integration, and its device and entities go with it. Delete the token in Tandoor.
 
