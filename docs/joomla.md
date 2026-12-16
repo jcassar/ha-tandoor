@@ -129,7 +129,9 @@ the ones you want on the left (or search, then **Select all**), choose **Publish
 Joomla**: the card runs the script above for each one, in turn, and shows each one's article number, or why Joomla
 refused it (an article with that name already there, say).
 
-It comes with the integration: edit a dashboard → Add card → search for **Tandoor**. Or in YAML:
+It comes with the integration: edit a dashboard → Add card → search for **Tandoor**. Give its dashboard the
+Tandoor icon in the sidebar with `tandoor:logo` (Settings → Dashboards → the dashboard → Icon); it works in any
+icon field. Or in YAML:
 
 ```yaml
 type: custom:tandoor-recipes-card

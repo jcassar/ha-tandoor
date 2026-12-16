@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.tandoor.frontend import CARD_FILE, async_register_frontend
+from custom_components.tandoor.frontend import CARD_FILE, ICONS_FILE, async_register_frontend
 from custom_components.tandoor.views import TandoorImageView
 
 from .conftest import API, URL, calls, page
@@ -169,7 +169,10 @@ async def test_card_registration(hass: HomeAssistant) -> None:
     hass.http.register_view = lambda view: registered.append(view)
     with patch("homeassistant.components.frontend.add_extra_js_url") as add_js:
         await async_register_frontend(hass)
-    assert add_js.call_args[0][1].startswith("/tandoor/tandoor-recipes-card.js?v=")
+    urls = [call[0][1] for call in add_js.call_args_list]
+    assert any(url.startswith("/tandoor/tandoor-recipes-card.js?v=") for url in urls)
+    assert any(url.startswith("/tandoor/tandoor-icons.js?v=") for url in urls)
+    assert "window.customIcons.tandoor" in ICONS_FILE.read_text(encoding="utf-8")
     assert any(isinstance(item, TandoorImageView) for item in registered)
     served = {item.url_path: item.path for item in registered if hasattr(item, "url_path")}
     assert served["/tandoor/logo.png"].endswith("icon@2x.png")

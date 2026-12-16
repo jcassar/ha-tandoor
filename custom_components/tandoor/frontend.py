@@ -1,5 +1,5 @@
-"""Serves the recipe picker card (frontend/tandoor-recipes-card.js) and loads it in every dashboard: no resource to
-add by hand.
+"""Serves the recipe picker card (frontend/tandoor-recipes-card.js) and the icon set (frontend/tandoor-icons.js:
+tandoor:logo), and loads both in every dashboard: no resource to add by hand.
 
 Copyright (c) 2026 Cassar & Son Industries L.L.C.
 SPDX-License-Identifier: GPL-3.0-or-later
@@ -11,9 +11,10 @@ from pathlib import Path
 
 from homeassistant.core import HomeAssistant
 
-from .const import CARD_URL, DOMAIN, LOGGER, LOGO_URL
+from .const import CARD_URL, DOMAIN, ICONS_URL, LOGGER, LOGO_URL
 
 CARD_FILE = Path(__file__).parent / "frontend" / "tandoor-recipes-card.js"
+ICONS_FILE = Path(__file__).parent / "frontend" / "tandoor-icons.js"
 LOGO_FILE = Path(__file__).parent / "brand" / "icon@2x.png"
 
 
@@ -33,6 +34,11 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass.http.register_view(TandoorImageView())
     version = (await async_get_integration(hass, DOMAIN)).version
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(CARD_URL, str(CARD_FILE), True), StaticPathConfig(LOGO_URL, str(LOGO_FILE), True)]
+        [
+            StaticPathConfig(CARD_URL, str(CARD_FILE), True),
+            StaticPathConfig(ICONS_URL, str(ICONS_FILE), True),
+            StaticPathConfig(LOGO_URL, str(LOGO_FILE), True),
+        ]
     )
     add_extra_js_url(hass, f"{CARD_URL}?v={version}")
+    add_extra_js_url(hass, f"{ICONS_URL}?v={version}")
