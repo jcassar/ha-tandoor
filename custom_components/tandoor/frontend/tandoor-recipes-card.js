@@ -46,11 +46,16 @@ function minutes(value) {
   return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`;
 }
 
+/** The keywords worth a chip: not the source site's name, which Tandoor adds as a keyword on import. */
+const SITE = /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
+const chipWords = (keywords) => keywords.filter((k) => !SITE.test(k));
+
 /** Accents and case set aside, for the search. */
 const fold = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 const STYLE = `
   :host { display: block; }
+  [hidden] { display: none !important; }
   ha-card { overflow: hidden; display: flex; flex-direction: column; }
   .icon { width: 20px; height: 20px; fill: currentColor; flex: none; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -143,7 +148,8 @@ const STYLE = `
     border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
   .progress { position: absolute; left: 0; top: -1px; height: 3px; width: 0; background: var(--primary-color);
     transition: width .3s ease; border-radius: 0 2px 2px 0; }
-  .toggle { display: flex; align-items: center; gap: 10px; font-size: .9rem; color: var(--primary-text-color); user-select: none; }
+  .toggle { display: flex; align-items: center; gap: 12px; font-size: .9rem; color: var(--primary-text-color); user-select: none; text-align: left; }
+  .toggle .label { display: flex; flex-direction: column; line-height: 1.25; }
   .switch { width: 38px; height: 22px; border-radius: 11px; background: var(--disabled-color, rgba(127,127,127,.4));
     position: relative; transition: background .2s; flex: none; }
   .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
@@ -323,7 +329,7 @@ class TandoorRecipesCard extends HTMLElement {
     const on = this._selected.has(r.id);
     const st = this._status.get(r.id);
     const times = [minutes(r.working_time), r.waiting_time ? `${minutes(r.waiting_time)} wait` : ""].filter(Boolean).join(" · ");
-    const chips = r.keywords.slice(0, 3).map((k) => `<span class="chip">${esc(k)}</span>`).join("");
+    const chips = chipWords(r.keywords).slice(0, 3).map((k) => `<span class="chip">${esc(k)}</span>`).join("");
     const state = !st ? "" : st.state === "busy" ? `<div class="state"><div class="spinner"></div></div>`
       : st.state === "ok" ? `<div class="state ok">${icon("check")}</div>`
       : st.state === "err" ? `<div class="state err" title="${esc(st.text)}">${icon("alert")}</div>` : "";
@@ -380,7 +386,7 @@ class TandoorRecipesCard extends HTMLElement {
           <div class="list"></div>
           <footer>
             <div class="progress"></div>
-            <button class="toggle" data-act="publish" role="switch"><span class="switch"></span><span>Publish now<div class="hint">Off: waits unpublished in Joomla</div></span></button>
+            <button class="toggle" data-act="publish" role="switch"><span class="switch"></span><span class="label">Publish now<span class="hint">Off: waits unpublished in Joomla</span></span></button>
             <span class="spacer"></span>
             <button class="push" data-act="push"></button>
           </footer>
