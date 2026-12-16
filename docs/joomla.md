@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Cassar & Son Industries L.L.C. SPDX-License-Identifier: GPL-3.0-or-later -->
 # From Tandoor to Joomla
 
-With the [Joomla integration](https://github.com/jcassar/ha-joomla) (1.6 or newer), a Tandoor recipe becomes an
+With the [Joomla integration](https://github.com/jcassar/ha-joomla) (1.7 or newer), a Tandoor recipe becomes an
 article on your Joomla site. `tandoor.get_recipe` reads the recipe and writes it as an article's HTML;
 `joomla.create_article` publishes it.
 
@@ -14,9 +14,10 @@ article on your Joomla site. `tandoor.get_recipe` reads the recipe and writes it
 - **Directions**: the steps, numbered, as Tandoor shows them (its Markdown, bold, lists and links included);
 - the recipe's source, and a link to the recipe in Tandoor.
 
-The picture is also the article's intro picture, the one blog and category lists show. Joomla loads it from
-Tandoor (`/media/recipes/...`), which serves it without signing in: visitors must reach Tandoor's address, as
-they do on your network.
+The picture is also the article's intro picture, the one blog and category lists show. Home Assistant copies it
+from Tandoor to the Joomla site (`images/recipes/<alias>.jpg`), so visitors never need to reach Tandoor. In
+Joomla, the **Web Services - Media** plugin must be enabled (System → Plugins), and the API token's user allowed
+in Media.
 
 ## Find the category ID
 
@@ -64,6 +65,7 @@ sequence:
       category_id: "{{ category_id }}"
       state: "{{ 'published' if publish else 'unpublished' }}"
       image: "{{ found.image_url or '' }}"
+      image_folder: recipes
       alias: "{{ found.name | slugify | replace('_', '-') }}"
       note: "Tandoor recipe {{ found.recipe_id }}"
     response_variable: article
