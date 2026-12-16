@@ -60,9 +60,19 @@ $this->document->getWebAssetManager()->addInlineStyle(
                     $images  = json_decode($item->images ?? '') ?: new \stdClass();
                     $picture = !empty($images->image_intro) ? HTMLHelper::_('cleanImageURL', $images->image_intro)->url : '';
                     $link    = Route::_(RouteHelper::getArticleRoute($item->slug, $item->catid, $item->language));
-                    // The start of the text: line breaks and paragraph ends become spaces before the tags go.
-                    $text    = preg_replace('#<br\s*/?>|</(p|li|h\d)>#i', ' ', (string) $item->introtext);
-                    $text    = HTMLHelper::_('string.truncate', trim(preg_replace('/\s+/', ' ', strip_tags($text))), 200, true, false);
+                    // The first paragraph with words in it (a recipe's description), else the start of the text.
+                    $text = '';
+                    preg_match_all('#<p[^>]*>(.*?)</p>#is', (string) $item->introtext, $paragraphs);
+                    foreach ($paragraphs[1] as $paragraph) {
+                        if ($text = trim(preg_replace('/\s+/', ' ', strip_tags($paragraph)))) {
+                            break;
+                        }
+                    }
+                    if ($text === '') {
+                        $text = preg_replace('#<br\s*/?>|</(p|li|h\d)>#i', ' ', (string) $item->introtext);
+                        $text = trim(preg_replace('/\s+/', ' ', strip_tags($text)));
+                    }
+                    $text = HTMLHelper::_('string.truncate', $text, 200, true, false);
                     ?>
                     <div class="carousel-item<?php echo $i === 0 ? ' active' : ''; ?>">
                         <a href="<?php echo $link; ?>" tabindex="-1">
