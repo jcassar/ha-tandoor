@@ -740,8 +740,8 @@ class TandoorMealsCard extends HTMLElement {
   _sheetClick(e) {
     const sh = this._sheet;
     const actEl = e.target.closest("[data-act]");
-    const act = actEl?.dataset.act;
-    if (act === "backdrop" && e.target !== actEl) return; // a click inside the sheet, not on the backdrop
+    // The backdrop holds the sheet: a click inside the sheet that hits no button of its own is not on the backdrop.
+    const act = actEl?.dataset.act === "backdrop" && e.target !== actEl ? undefined : actEl?.dataset.act;
     if (act === "close" || act === "backdrop") return void this._close();
     if (act === "todo") return void this._openTodo();
     const pick = e.target.closest("[data-pick]");
