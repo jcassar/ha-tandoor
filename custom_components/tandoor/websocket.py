@@ -4,7 +4,8 @@ tandoor/recipes answers with every recipe of a space: what the recipe picker car
 keywords) and whether it has a picture, which the card then loads from the image view (views.py).
 
 tandoor/meals answers with the meal plan of a range of days, for the meals card: each meal with its type, time,
-servings and note, and its recipe's description, times, keywords and picture.
+servings and note, and its recipe's description, times, keywords and picture; with the meal types (to plan a recipe
+dropped on a day) and what is left on the shopping list, with its To-do list's entity.
 
 Copyright (c) 2026 Cassar & Son Industries L.L.C.
 SPDX-License-Identifier: GPL-3.0-or-later
@@ -19,6 +20,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .api import TandoorError
@@ -26,6 +28,7 @@ from .const import DOMAIN, IMAGE_URL
 from .coordinator import TandoorConfigEntry, to_meal
 
 MEALS_MOST_DAYS = 62
+SHOPPING_MOST = 100
 
 
 @callback
@@ -127,6 +130,7 @@ async def ws_meals(
     end = start + timedelta(days=msg["days"] - 1)
     try:
         raw = await runtime.client.async_meal_plans(start, end)
+        types = await runtime.client.async_meal_types()
     except TandoorError as err:
         connection.send_error(msg["id"], "tandoor_error", f"Cannot read the meal plan: {err}")
         return
@@ -149,6 +153,16 @@ async def ws_meals(
             )
         meals.append((meal.sort_key(), out))
     meals.sort(key=lambda m: m[0])
+    data = runtime.coordinator.data
+    to_buy = data.to_buy if data else []
+    todo = next(
+        (
+            e.entity_id
+            for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+            if e.domain == "todo"
+        ),
+        None,
+    )
     connection.send_result(
         msg["id"],
         {
@@ -159,5 +173,15 @@ async def ws_meals(
             "end": end.isoformat(),
             "meal_plan_url": runtime.client.meal_plan_url,
             "meals": [m[1] for m in meals],
+            "meal_types": [
+                {"id": t.get("id"), "name": t.get("name") or "", "time": (t.get("time") or "")[:5] or None}
+                for t in sorted(types, key=lambda t: t.get("order") or 0)
+                if t.get("id") is not None
+            ],
+            "shopping": {
+                "count": len(to_buy),
+                "items": [{"id": i.id, "summary": i.summary, "recipe": i.recipe} for i in to_buy[:SHOPPING_MOST]],
+                "todo_entity_id": todo,
+            },
         },
     )

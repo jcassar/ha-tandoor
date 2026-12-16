@@ -10,8 +10,15 @@
  * description, times and servings, and the meal's note; a meal over several days shows on each of them. Today, the
  * next meal is marked, and the meals already past are dimmed.
  *
- * The meals come from the integration over the websocket (tandoor/meals), three weeks at a time; their pictures from
- * Home Assistant (/api/tandoor/image/...), fetched signed in. Plain JavaScript, no build step and no library.
+ * Planning: drag a recipe from the recipe card (tandoor-recipes-card) onto a day of the strip, or onto the day shown;
+ * or press + (on a phone, where nothing drags) and search for one. A short form then asks the meal type, servings, a
+ * note, and whether its ingredients go on the shopping list, and plans it in Tandoor (tandoor.add_to_meal_plan).
+ *
+ * The cart in the header, when the shopping list has something left to buy, shows how many items, and opens them.
+ *
+ * The meals come from the integration over the websocket (tandoor/meals), three weeks at a time, with the meal types
+ * and the shopping list; their pictures from Home Assistant (/api/tandoor/image/...), fetched signed in. Plain
+ * JavaScript, no build step and no library.
  *
  * Copyright (c) 2026 Cassar & Son Industries L.L.C.
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -28,7 +35,19 @@ const MEAL_ICONS = {
   open: "M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z",
   calendar: "M19,19H5V8H19M16,1V3H8V1H6V3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3H18V1M17,12H12V17H17V12Z",
   alert: "M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z",
+  plus: "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z",
+  minus: "M19,13H5V11H19V13Z",
+  cart: "M17,18C15.89,18 15,18.89 15,20A2,2 0 0,0 17,22A2,2 0 0,0 19,20C19,18.89 18.1,18 17,18M1,2V4H3L6.6,11.59L5.24,14.04C5.09,14.32 5,14.65 5,15A2,2 0 0,0 7,17H19V15H7.42A0.25,0.25 0 0,1 7.17,14.75C7.17,14.7 7.18,14.66 7.2,14.63L8.1,13H15.55C16.3,13 16.96,12.58 17.3,11.97L20.88,5.5C20.95,5.34 21,5.17 21,5A1,1 0 0,0 20,4H5.21L4.27,2M7,18C5.89,18 5,18.89 5,20A2,2 0 0,0 7,22A2,2 0 0,0 9,20C9,18.89 8.1,18 7,18Z",
+  close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
+  search: "M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z",
+  check: "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z",
 };
+
+/** What a recipe card's row carries when dragged (the recipe card sets it): {id, name, servings, image}. */
+const DRAG_TYPE = "application/x-tandoor-recipe";
+
+/** Accents and case set aside, for the recipe search. */
+const mfold = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 const micon = (name, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${MEAL_ICONS[name]}"/></svg>`;
 
@@ -64,7 +83,7 @@ const REFRESH_MS = 10 * 60 * 1000;
 const MEALS_STYLE = `
   :host { display: block; }
   [hidden] { display: none !important; }
-  ha-card { overflow: clip; container-type: inline-size; }
+  ha-card { overflow: clip; container-type: inline-size; position: relative; }
   .icon { width: 20px; height: 20px; fill: currentColor; flex: none; }
   button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
   a { color: inherit; }
@@ -140,8 +159,9 @@ const MEALS_STYLE = `
     border: 1.5px dashed var(--divider-color, rgba(127,127,127,.3)); }
   .empty > .icon { width: 40px; height: 40px; opacity: .5; display: block; margin: 0 auto 8px; }
   .empty .big { font-size: 1rem; font-weight: 500; color: var(--primary-text-color); }
+  .empty .hint { font-size: .82rem; margin-top: 6px; }
   .empty.err { color: var(--error-color, #db4437); border-color: currentColor; }
-  .plan { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; height: 38px; padding: 0 18px; border-radius: 19px;
+  .plan { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; height: 38px; padding: 0 18px; border-radius: 19px;
     background: var(--primary-color); color: var(--text-primary-color, #fff); font-weight: 600; font-size: .9rem; text-decoration: none;
     box-shadow: 0 2px 8px rgba(var(--rgb-primary-color, 3, 169, 244), .35); }
   .plan .icon { width: 18px; height: 18px; }
@@ -151,6 +171,77 @@ const MEALS_STYLE = `
     background-size: 400% 100%; animation: shimmer 1.4s ease infinite; }
   .skeleton .pic::after { display: none; }
   .skeleton .line { height: 12px; border-radius: 6px; margin: 4px 0; }
+  .cart { position: relative; }
+  .cart .n { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+    box-sizing: border-box; font-size: .65rem; font-weight: 700; line-height: 16px; text-align: center;
+    background: var(--accent-color, #ff9800); color: #fff; }
+  .add { color: var(--primary-color); }
+
+  /* While a recipe is dragged: the days and the day shown take it. */
+  ha-card.dragging .day { outline: 1.5px dashed rgba(var(--rgb-primary-color, 3, 169, 244), .5); outline-offset: -2px; }
+  ha-card.dragging .content { outline: 2px dashed rgba(var(--rgb-primary-color, 3, 169, 244), .5); outline-offset: -6px; border-radius: 16px; }
+  .day.over, .content.over { background: rgba(var(--rgb-primary-color, 3, 169, 244), .15) !important; }
+  .drophint { display: none; margin: 0 18px 12px; padding: 10px; border-radius: 12px; text-align: center; font-size: .85rem;
+    font-weight: 500; color: var(--primary-color); background: rgba(var(--rgb-primary-color, 3, 169, 244), .1); }
+  ha-card.dragging .drophint { display: block; }
+
+  /* The plan form and the shopping list: a sheet over the card. */
+  .sheet-back { position: absolute; inset: 0; z-index: 5; background: rgba(0,0,0,.35); display: flex; align-items: flex-start;
+    justify-content: center; padding: 18px; border-radius: inherit; animation: fade .15s ease; }
+  .sheet { width: 100%; max-width: 460px; max-height: calc(100% - 4px); overflow: auto; border-radius: 18px; padding: 18px;
+    box-sizing: border-box; background: var(--ha-card-background, var(--card-background-color, #fff)); box-shadow: 0 12px 40px rgba(0,0,0,.3);
+    animation: rise .18s ease; }
+  .sheet h2 { margin: 0; font-size: 1.05rem; font-weight: 600; flex: 1; }
+  .sheet .top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .recipe { display: flex; gap: 12px; align-items: center; padding: 8px; border-radius: 14px;
+    background: var(--secondary-background-color, rgba(127,127,127,.1)); }
+  .thumb { width: 54px; height: 54px; border-radius: 12px; overflow: hidden; flex: none; position: relative; display: grid; place-items: center;
+    background: linear-gradient(135deg, rgba(var(--rgb-primary-color, 3, 169, 244), .3), rgba(var(--rgb-primary-color, 3, 169, 244), .1));
+    color: var(--primary-color); }
+  .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+  .thumb img.loaded { opacity: 1; }
+  .recipe .rn { font-weight: 600; }
+  .recipe .rs { font-size: .8rem; color: var(--secondary-text-color); }
+  .field { margin-top: 14px; }
+  .field > label { display: block; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--secondary-text-color); margin-bottom: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { height: 32px; padding: 0 14px; border-radius: 16px; font-size: .85rem; font-weight: 500;
+    border: 1px solid var(--divider-color, rgba(127,127,127,.3)); color: var(--primary-text-color); }
+  .chips button .t { color: var(--secondary-text-color); font-weight: 400; margin-left: 4px; }
+  .chips button.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
+  .chips button.on .t { color: inherit; opacity: .8; }
+  .stepper { display: inline-flex; align-items: center; gap: 6px; }
+  .stepper .v { min-width: 34px; text-align: center; font-weight: 600; font-size: 1.05rem; }
+  .stepper .round { border: 1px solid var(--divider-color, rgba(127,127,127,.3)); width: 32px; height: 32px; }
+  .daypick { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+  .sheet input[type=text], .sheet input[type=search] { width: 100%; box-sizing: border-box; height: 40px; padding: 0 12px; border-radius: 10px;
+    border: 1px solid var(--divider-color, rgba(127,127,127,.3)); background: transparent; color: var(--primary-text-color); font: inherit; outline: none; }
+  .sheet input:focus { border-color: var(--primary-color); }
+  .check { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: .9rem; cursor: pointer; user-select: none; }
+  .check .box { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--secondary-text-color); display: grid; place-items: center;
+    box-sizing: border-box; color: transparent; transition: all .15s; }
+  .check.on .box { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
+  .check .box .icon { width: 16px; height: 16px; }
+  .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  .btn { height: 40px; padding: 0 18px; border-radius: 20px; font-weight: 600; font-size: .9rem; display: inline-flex; align-items: center; gap: 8px; }
+  .btn.primary { background: var(--primary-color); color: var(--text-primary-color, #fff); box-shadow: 0 2px 8px rgba(var(--rgb-primary-color, 3, 169, 244), .35); }
+  .btn.primary:disabled { opacity: .5; box-shadow: none; }
+  .btn.flat { color: var(--primary-color); }
+  .err-line { margin-top: 12px; color: var(--error-color, #db4437); font-size: .85rem; }
+  .picker { margin-top: 10px; max-height: 340px; overflow: auto; }
+  .pick { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px; border-radius: 12px; text-align: left; }
+  .pick:hover { background: var(--secondary-background-color, rgba(127,127,127,.1)); }
+  .pick .thumb { width: 44px; height: 44px; border-radius: 10px; }
+  .pick .pn { font-weight: 500; }
+  .pick .ps { font-size: .78rem; color: var(--secondary-text-color); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .items { list-style: none; margin: 0; padding: 0; }
+  .items li { display: flex; align-items: baseline; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.15)); }
+  .items li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-color, #ff9800); flex: none; transform: translateY(-1px); }
+  .items .from { margin-left: auto; font-size: .75rem; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+  .more { font-size: .8rem; color: var(--secondary-text-color); padding: 8px 4px; }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
   /* On a narrow card (a phone): the strip of days does the arrows' job, and the date is said once, shorter. */
@@ -162,6 +253,7 @@ const MEALS_STYLE = `
     .strip { gap: 3px; padding: 4px 10px 12px; }
     .meals { padding: 0 12px 12px; }
     .empty { margin: 0 12px 12px; }
+    .sheet-back { padding: 8px; }
   }
 `;
 
@@ -175,9 +267,15 @@ class TandoorMealsCard extends HTMLElement {
     this._to = null;
     this._today = localToday();
     this._day = null; // the day shown; today when null
-    this._pictures = new Map(); // image URL -> object URL ("" when it failed)
+    this._pictures = new Map(); // "address?size" -> a promise of its object URL ("" when it failed)
     this._planUrl = "";
     this._loading = false;
+    this._types = []; // the meal types: {id, name, time}
+    this._shopping = null; // {count, items, todo_entity_id}
+    this._entryId = null;
+    this._sheet = null; // the open sheet: {kind: "plan" | "pick" | "cart", ...}
+    this._recipes = null; // for the picker: every recipe, loaded when first asked
+    this._onDrag = (e) => this._dragState(e.detail?.active);
   }
 
   static getStubConfig() {
@@ -209,10 +307,12 @@ class TandoorMealsCard extends HTMLElement {
   connectedCallback() {
     clearInterval(this._timer);
     this._timer = setInterval(() => this._refresh(), REFRESH_MS);
+    window.addEventListener("tandoor-recipe-drag", this._onDrag);
   }
 
   disconnectedCallback() {
     clearInterval(this._timer);
+    window.removeEventListener("tandoor-recipe-drag", this._onDrag);
   }
 
   get _shownDay() {
@@ -240,6 +340,9 @@ class TandoorMealsCard extends HTMLElement {
       this._to = answer.end;
       this._today = answer.today || this._today;
       this._planUrl = answer.meal_plan_url || "";
+      this._types = answer.meal_types || [];
+      this._shopping = answer.shopping || null;
+      this._entryId = answer.entry_id || null;
       this._error = "";
     } catch (err) {
       this._error = err?.message || String(err);
@@ -250,7 +353,7 @@ class TandoorMealsCard extends HTMLElement {
   }
 
   _refresh() {
-    if (this._hass && !document.hidden) this._load(this._shownDay, true);
+    if (this._hass && !document.hidden && !this._sheet) this._load(this._shownDay, true);
   }
 
   _go(day) {
@@ -271,19 +374,16 @@ class TandoorMealsCard extends HTMLElement {
     return meals.find((m) => m.time && m.time > hhmm)?.id ?? null;
   }
 
+  /** A picture, loaded once per address and size: every image asking for it gets it, even while it loads. */
   async _picture(img) {
-    const src = img.dataset.src;
-    if (this._pictures.has(src)) return void this._show(img, this._pictures.get(src));
-    this._pictures.set(src, "");
-    try {
-      const resp = await this._hass.fetchWithAuth(`${src}?size=480`);
-      if (!resp.ok) throw new Error(resp.status);
-      const url = URL.createObjectURL(await resp.blob());
-      this._pictures.set(src, url);
-      this._show(img, url);
-    } catch (err) {
-      /* the placeholder stays */
+    const size = img.dataset.size || 480;
+    const key = `${img.dataset.src}?${size}`;
+    if (!this._pictures.has(key)) {
+      this._pictures.set(key, this._hass.fetchWithAuth(`${img.dataset.src}?size=${size}`)
+        .then(async (resp) => (resp.ok ? URL.createObjectURL(await resp.blob()) : ""))
+        .catch(() => ""));
     }
+    this._show(img, await this._pictures.get(key));
   }
 
   _show(img, url) {
@@ -370,7 +470,8 @@ class TandoorMealsCard extends HTMLElement {
     if (!meals.length) {
       const when = day === this._today ? "today" : this._fmt(day, { weekday: "long", month: "long", day: "numeric" });
       return `<div class="empty">${micon("dish")}<div class="big">Nothing planned for ${mesc(when)}</div>
-        ${this._planUrl ? `<a class="plan" href="${mesc(this._planUrl)}" target="_blank" rel="noopener">${micon("calendar")}Plan it in Tandoor</a>` : ""}</div>`;
+        <div class="hint">Drag a recipe here, or</div>
+        <button class="plan" data-act="add">${micon("plus")}Plan a recipe</button></div>`;
     }
     const isToday = day === this._today;
     const next = isToday ? this._nextId(meals) : null;
@@ -392,13 +493,22 @@ class TandoorMealsCard extends HTMLElement {
               <button class="round arrow" data-act="prev" title="The day before">${micon("left")}</button>
               <button class="today" data-act="today" hidden>Today</button>
               <button class="round arrow" data-act="next" title="The day after">${micon("right")}</button>
+              <button class="round add" data-act="add" title="Plan a recipe">${micon("plus")}</button>
+              <button class="round cart" data-act="cart" hidden>${micon("cart")}<span class="n"></span></button>
               <button class="round" data-act="reload" title="Reload the meal plan">${micon("refresh")}</button>
             </div>
           </header>
           <div class="strip"></div>
+          <div class="drophint"></div>
           <div class="content"></div>
+          <div class="sheet-host"></div>
         </ha-card>`;
       root.addEventListener("click", (e) => this._click(e));
+      root.addEventListener("input", (e) => this._input(e));
+      root.addEventListener("keydown", (e) => { if (e.key === "Escape" && this._sheet) this._close(); });
+      root.addEventListener("dragover", (e) => this._dragOver(e));
+      root.addEventListener("dragleave", (e) => this._dragLeave(e));
+      root.addEventListener("drop", (e) => this._drop(e));
     }
     const day = this._shownDay;
     root.querySelector("h1").textContent = this._config.title || (day === this._today ? "Today's meals" : "Meals");
@@ -407,17 +517,250 @@ class TandoorMealsCard extends HTMLElement {
     root.querySelector('[data-act="reload"]').classList.toggle("spin", this._meals === null);
     root.querySelector(".strip").innerHTML = this._stripHtml(day);
     root.querySelector(".content").innerHTML = this._bodyHtml(day);
+    root.querySelector(".drophint").textContent = `Drop on a day, or here for ${this._fmt(day, { weekday: "long", month: "short", day: "numeric" })}`;
+    const cart = root.querySelector('[data-act="cart"]');
+    const count = this._shopping?.count || 0;
+    cart.hidden = !count;
+    cart.title = `Shopping list: ${count} item${count === 1 ? "" : "s"} to buy`;
+    cart.querySelector(".n").textContent = count > 99 ? "99+" : String(count);
     root.querySelectorAll(".pic img[data-src]").forEach((img) => this._picture(img));
+    this._renderSheet();
+  }
+
+  // ------------------------------------------------------------------ dragging a recipe in
+
+  _dragState(active) {
+    this.shadowRoot.querySelector("ha-card")?.classList.toggle("dragging", !!active);
+    if (!active) this.shadowRoot.querySelectorAll(".over").forEach((el) => el.classList.remove("over"));
+  }
+
+  _dropTarget(e) {
+    return e.composedPath().find((el) => el instanceof HTMLElement && (el.matches?.("[data-day]") || el.classList?.contains("content")));
+  }
+
+  _dragOver(e) {
+    if (!e.dataTransfer?.types?.includes(DRAG_TYPE) || this._sheet) return;
+    const target = this._dropTarget(e);
+    if (!target) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    this._dragState(true);
+    this.shadowRoot.querySelectorAll(".over").forEach((el) => el !== target && el.classList.remove("over"));
+    target.classList.add("over");
+  }
+
+  _dragLeave(e) {
+    const target = this._dropTarget(e);
+    if (target && !target.contains(e.relatedTarget)) target.classList.remove("over");
+  }
+
+  _drop(e) {
+    const target = this._dropTarget(e);
+    const raw = e.dataTransfer?.getData(DRAG_TYPE);
+    this._dragState(false);
+    if (!target || !raw) return;
+    e.preventDefault();
+    let recipe;
+    try {
+      recipe = JSON.parse(raw);
+    } catch (err) {
+      return;
+    }
+    const day = target.dataset?.day || this._shownDay;
+    this._openPlan(recipe, day);
+  }
+
+  // ------------------------------------------------------------------ planning
+
+  /** The meal type a new meal most likely is: on today, the first still ahead; else Dinner, else the first. */
+  _guessType(day) {
+    const types = this._types;
+    if (!types.length) return null;
+    if (day === this._today) {
+      const n = new Date();
+      const hhmm = `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+      const ahead = types.find((t) => t.time && t.time > hhmm);
+      if (ahead) return ahead.name;
+    }
+    return (types.find((t) => /dinner|souper|dîner|diner/i.test(t.name)) || types[types.length - 1]).name;
+  }
+
+  _openPlan(recipe, day) {
+    this._sheet = {
+      kind: "plan", recipe, day, type: this._guessType(day), servings: Number(recipe.servings) || 4, note: "", shop: false,
+      busy: false, error: "",
+    };
+    this._renderSheet(true);
+  }
+
+  async _openPick() {
+    this._sheet = { kind: "pick", day: this._shownDay, query: "" };
+    this._renderSheet(true);
+    if (this._recipes) return;
+    try {
+      const msg = { type: "tandoor/recipes" };
+      if (this._config.space) msg.space = this._config.space;
+      this._recipes = (await this._hass.connection.sendMessagePromise(msg)).recipes;
+    } catch (err) {
+      this._recipes = [];
+      if (this._sheet?.kind === "pick") this._sheet.error = err?.message || String(err);
+    }
+    if (this._sheet?.kind === "pick") this._renderSheet();
+  }
+
+  _close() {
+    this._sheet = null;
+    this._renderSheet();
+  }
+
+  async _plan() {
+    const sh = this._sheet;
+    if (!sh || sh.busy) return;
+    sh.busy = true;
+    sh.error = "";
+    this._renderSheet();
+    const data = { recipe_id: sh.recipe.id, date: sh.day, servings: sh.servings, add_to_shopping_list: sh.shop };
+    if (sh.type) data.meal_type = sh.type;
+    if (sh.note.trim()) data.note = sh.note.trim();
+    if (this._entryId) data.config_entry_id = this._entryId;
+    try {
+      await this._hass.connection.sendMessagePromise({
+        type: "call_service", domain: "tandoor", service: "add_to_meal_plan", service_data: data, return_response: true,
+      });
+    } catch (err) {
+      sh.busy = false;
+      sh.error = err?.message || String(err);
+      return void this._renderSheet();
+    }
+    const when = sh.day === this._today ? "today" : this._fmt(sh.day, { weekday: "long", month: "short", day: "numeric" });
+    this._toast(`${sh.recipe.name} planned for ${sh.type ? `${sh.type.toLowerCase()} ` : ""}${when}${sh.shop ? ", its ingredients on the shopping list" : ""}`);
+    this._sheet = null;
+    this._day = sh.day === this._today ? null : sh.day;
+    this._loading = false;
+    await this._load(sh.day, true);
+  }
+
+  _toast(message) {
+    this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message }, bubbles: true, composed: true }));
+  }
+
+  _openTodo() {
+    const id = this._shopping?.todo_entity_id;
+    const path = id ? `/todo?entity_id=${encodeURIComponent(id)}` : "/todo";
+    this._sheet = null;
+    this._renderSheet();
+    history.pushState(null, "", path);
+    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+  }
+
+  _thumb(image) {
+    return `<div class="thumb">${micon("dish")}${image ? `<img data-src="${mesc(image)}" data-size="96" alt="">` : ""}</div>`;
+  }
+
+  _sheetHtml() {
+    const sh = this._sheet;
+    const closeBtn = `<button class="round" data-act="close" title="Close">${micon("close")}</button>`;
+    if (sh.kind === "cart") {
+      const items = this._shopping?.items || [];
+      const more = (this._shopping?.count || 0) - items.length;
+      return `<div class="top"><h2>Shopping list · ${mesc(this._shopping?.count || 0)} to buy</h2>${closeBtn}</div>
+        <ul class="items">${items.map((i) => `<li><span>${mesc(i.summary)}</span>${i.recipe ? `<span class="from">${mesc(i.recipe)}</span>` : ""}</li>`).join("")}</ul>
+        ${more > 0 ? `<div class="more">and ${more} more</div>` : ""}
+        <div class="actions"><button class="btn primary" data-act="todo">${micon("cart")}Open the list</button></div>`;
+    }
+    const dayLabel = mesc(this._fmt(sh.day, { weekday: "long", month: "long", day: "numeric" }));
+    if (sh.kind === "pick") {
+      const words = mfold(sh.query).split(/\s+/).filter(Boolean);
+      const shown = (this._recipes || []).filter((r) => words.every((w) => mfold(`${r.name} ${r.keywords.join(" ")}`).includes(w))).slice(0, 40);
+      return `<div class="top"><h2>Plan a recipe · ${dayLabel}</h2>${closeBtn}</div>
+        <input type="search" data-in="query" placeholder="Search recipes…" value="${mesc(sh.query)}" autofocus>
+        <div class="picker">${this._recipes === null ? `<div class="more">Loading the recipes…</div>`
+          : shown.length ? shown.map((r) => `<button class="pick" data-pick="${r.id}">${this._thumb(r.image)}<span><div class="pn">${mesc(r.name)}</div>
+            ${r.description ? `<div class="ps">${mesc(r.description)}</div>` : ""}</span></button>`).join("")
+          : `<div class="more">No recipe matches</div>`}</div>
+        ${sh.error ? `<div class="err-line">${mesc(sh.error)}</div>` : ""}`;
+    }
+    const r = sh.recipe;
+    return `<div class="top"><h2>Plan a meal</h2>${closeBtn}</div>
+      <div class="recipe">${this._thumb(r.image)}<div><div class="rn">${mesc(r.name)}</div><div class="rs">to Tandoor's meal plan</div></div></div>
+      <div class="field"><label>Day</label><span class="daypick">
+        <button class="round" data-act="pday" title="The day before">${micon("left")}</button>${dayLabel}
+        <button class="round" data-act="nday" title="The day after">${micon("right")}</button></span></div>
+      ${this._types.length ? `<div class="field"><label>Meal</label><div class="chips">${this._types.map((t) => `<button data-type="${mesc(t.name)}"
+        class="${t.name === sh.type ? "on" : ""}">${mesc(t.name)}${t.time ? `<span class="t">${mesc(this._time(t.time))}</span>` : ""}</button>`).join("")}</div></div>` : ""}
+      <div class="field"><label>Servings</label><span class="stepper">
+        <button class="round" data-act="less" title="Fewer">${micon("minus")}</button><span class="v">${mesc(sh.servings)}</span>
+        <button class="round" data-act="more" title="More">${micon("plus")}</button></span></div>
+      <div class="field"><label>Note</label><input type="text" data-in="note" maxlength="200" placeholder="Optional" value="${mesc(sh.note)}"></div>
+      <div class="check${sh.shop ? " on" : ""}" data-act="shop" role="checkbox" aria-checked="${sh.shop}" tabindex="0">
+        <span class="box">${micon("check")}</span>Put its ingredients on the shopping list</div>
+      ${sh.error ? `<div class="err-line">${mesc(sh.error)}</div>` : ""}
+      <div class="actions"><button class="btn flat" data-act="close">Cancel</button>
+        <button class="btn primary" data-act="plan" ${sh.busy ? "disabled" : ""}>${sh.busy ? "Planning…" : `${micon("calendar")}Plan it`}</button></div>`;
+  }
+
+  _renderSheet(focus = false) {
+    const host = this.shadowRoot.querySelector(".sheet-host");
+    if (!host) return;
+    if (!this._sheet) return void (host.innerHTML = "");
+    const active = this.shadowRoot.activeElement?.dataset?.in;
+    const caret = this.shadowRoot.activeElement?.selectionStart;
+    host.innerHTML = `<div class="sheet-back" data-act="backdrop"><div class="sheet" role="dialog" aria-modal="true">${this._sheetHtml()}</div></div>`;
+    host.querySelectorAll("img[data-src]").forEach((img) => this._picture(img));
+    const input = host.querySelector(`[data-in="${active || (focus ? "query" : "")}"]`);
+    if (input) {
+      input.focus();
+      if (caret != null) input.setSelectionRange(caret, caret);
+    }
+  }
+
+  _input(e) {
+    const key = e.target?.dataset?.in;
+    if (!key || !this._sheet) return;
+    this._sheet[key] = e.target.value;
+    if (key === "query") this._renderSheet();
   }
 
   _click(e) {
+    if (this._sheet) return void this._sheetClick(e);
     const dayBtn = e.target.closest("[data-day]");
     if (dayBtn) return void this._go(dayBtn.dataset.day);
     const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "add") return void this._openPick();
+    if (act === "cart") {
+      this._sheet = { kind: "cart" };
+      return void this._renderSheet();
+    }
     if (act === "prev") this._go(addDays(this._shownDay, -1));
     else if (act === "next") this._go(addDays(this._shownDay, 1));
     else if (act === "today") this._go(this._today);
     else if (act === "reload") this._load(this._shownDay);
+  }
+
+  _sheetClick(e) {
+    const sh = this._sheet;
+    const actEl = e.target.closest("[data-act]");
+    const act = actEl?.dataset.act;
+    if (act === "backdrop" && e.target !== actEl) return; // a click inside the sheet, not on the backdrop
+    if (act === "close" || act === "backdrop") return void this._close();
+    if (act === "todo") return void this._openTodo();
+    const pick = e.target.closest("[data-pick]");
+    if (pick) {
+      const r = (this._recipes || []).find((x) => String(x.id) === pick.dataset.pick);
+      if (r) this._openPlan({ id: r.id, name: r.name, servings: r.servings, image: r.image }, sh.day);
+      return;
+    }
+    if (sh.kind !== "plan" || sh.busy) return;
+    const type = e.target.closest("[data-type]");
+    if (type) sh.type = type.dataset.type;
+    else if (act === "pday") sh.day = addDays(sh.day, -1);
+    else if (act === "nday") sh.day = addDays(sh.day, 1);
+    else if (act === "less") sh.servings = Math.max(1, sh.servings - 1);
+    else if (act === "more") sh.servings = Math.min(100, sh.servings + 1);
+    else if (act === "shop") sh.shop = !sh.shop;
+    else if (act === "plan") return void this._plan();
+    else return;
+    this._renderSheet();
   }
 }
 

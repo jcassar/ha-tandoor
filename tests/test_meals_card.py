@@ -16,7 +16,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from custom_components.tandoor.frontend import MEALS_CARD_FILE
 
-from .conftest import API, URL, calls, meal_plans, page
+from .conftest import API, URL, calls, load, meal_plans, page
 
 
 def with_recipes(plans: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -33,6 +33,7 @@ def with_recipes(plans: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def mock_plans(aioclient_mock: AiohttpClientMocker, plans: list[dict[str, Any]]) -> None:
     aioclient_mock.clear_requests()
     aioclient_mock.get(f"{API}/meal-plan/", json=page(plans))
+    aioclient_mock.get(f"{API}/meal-type/", json=page(load("meal_types.json")))
 
 
 async def test_meals(hass: HomeAssistant, setup_integration: MockConfigEntry, mock_api, hass_ws_client) -> None:
@@ -59,6 +60,17 @@ async def test_meals(hass: HomeAssistant, setup_integration: MockConfigEntry, mo
     assert chili["to_date"] == (today + timedelta(days=8)).isoformat() and chili["image"] is None
     assert "description" not in result["meals"][0]  # a meal with a title, no recipe
     assert setup_integration.runtime_data.images[7] == f"{URL}/media/recipes/l.jpg"
+    # The meal types in Tandoor's order, with their times (for the plan form), and what is left to buy.
+    assert result["meal_types"] == [
+        {"id": 1, "name": "Breakfast", "time": None},
+        {"id": 2, "name": "Lunch", "time": None},
+        {"id": 3, "name": "Dinner", "time": "18:30"},
+    ]
+    shopping = result["shopping"]
+    assert shopping["count"] == 2
+    assert [i["summary"] for i in shopping["items"]] == [i.summary for i in setup_integration.runtime_data.coordinator.data.to_buy]
+    assert shopping["items"][1]["recipe"] == "Lasagna"
+    assert shopping["todo_entity_id"].startswith("todo.")
     query = calls(mock_api, "GET", "/api/meal-plan/")[-1][1].query
     assert query["from_date"] == result["start"] and query["to_date"] == result["end"]
 

@@ -36,7 +36,8 @@ already there, and whether it changed in Tandoor since.</sub></p>
 ## What you get
 
 **🍽️ Today's meals and the next one.** A dashboard card with today's meals and their recipes' pictures, the next
-one marked, and any other day a tap away. Sensors too: the meals planned today, and the next meal (tonight's dinner
+one marked, and any other day a tap away. Drag a recipe onto a day to plan it in Tandoor, and a cart shows what is
+left to buy. Sensors too: the meals planned today, and the next meal (tonight's dinner
 until its time has passed, then tomorrow's breakfast), for automations, or to have Home Assistant say it at 5 pm.
 [Cards](https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md) ·
 [Devices and entities](https://github.com/jcassar/ha-tandoor/blob/main/docs/entities.md)

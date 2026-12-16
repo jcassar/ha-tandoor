@@ -19,6 +19,8 @@
  * or else by its alias; without that time in the note, by the article's creation date. Filters above the list show
  * the recipes of one status.
  *
+ * A recipe also drags: dropped on a day of the meals card (tandoor-meals-card), it is planned in Tandoor.
+ *
  * The recipes come from the integration over the websocket (tandoor/recipes); their pictures from Home Assistant
  * (/api/tandoor/image/...), fetched signed in, so they show wherever Home Assistant does.
  *
@@ -443,7 +445,8 @@ class TandoorRecipesCard extends HTMLElement {
           js.kind === "changed" ? "Changed in Tandoor" : js.article.state === "published" ? "On Joomla" : "Unpublished"} · ${esc(js.article.article_id)}</a>`;
     const result = st && (st.state === "ok" || st.state === "err") ? `<div class="result ${st.state}">${esc(st.text)}</div>` : "";
     return `
-      <div class="row${on ? " on" : ""}" data-id="${r.id}" role="checkbox" aria-checked="${on}" tabindex="0">
+      <div class="row${on ? " on" : ""}" data-id="${r.id}" role="checkbox" aria-checked="${on}" tabindex="0" draggable="true"
+        title="Tick to push to Joomla; drag onto a day of the meals card to plan it">
         <div class="box">${icon("check")}</div>
         <div class="thumb">${icon("dish")}${r.image ? `<img data-id="${r.id}" data-src="${esc(r.image)}" alt="">` : ""}</div>
         <div class="text">
@@ -502,6 +505,8 @@ class TandoorRecipesCard extends HTMLElement {
           </footer>
         </ha-card>`;
       root.addEventListener("click", (e) => this._click(e));
+      root.addEventListener("dragstart", (e) => this._dragStart(e));
+      root.addEventListener("dragend", () => window.dispatchEvent(new CustomEvent("tandoor-recipe-drag", { detail: { active: false } })));
       root.addEventListener("keydown", (e) => {
         const row = e.target.closest?.(".row[data-id]");
         if (row && (e.key === " " || e.key === "Enter")) { e.preventDefault(); this._toggle(Number(row.dataset.id)); }
@@ -513,6 +518,20 @@ class TandoorRecipesCard extends HTMLElement {
     root.querySelector(".list").style.maxHeight = `${Number(this._config.height) || 520}px`;
     this._renderList();
     this._updateChrome();
+  }
+
+  /** A row dragged out: it carries its recipe, for the meals card to plan, and tells the meals cards to show where. */
+  _dragStart(e) {
+    const row = e.target.closest?.(".row[data-id]");
+    const recipe = row && (this._recipes || []).find((r) => r.id === Number(row.dataset.id));
+    if (!recipe) return;
+    e.dataTransfer.effectAllowed = "copy";
+    e.dataTransfer.setData("application/x-tandoor-recipe",
+      JSON.stringify({ id: recipe.id, name: recipe.name, servings: recipe.servings, image: recipe.image }));
+    e.dataTransfer.setData("text/plain", recipe.name);
+    const thumb = row.querySelector("img.loaded");
+    if (thumb) e.dataTransfer.setDragImage(thumb, 30, 30);
+    window.dispatchEvent(new CustomEvent("tandoor-recipe-drag", { detail: { active: true } }));
   }
 
   _renderList() {

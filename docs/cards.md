@@ -23,14 +23,37 @@ says so, with a button to Tandoor's meal plan.
 
 On a phone, the card fits itself: the strip does the arrows' job, and the date is said once, shorter.
 
+### Plan a meal
+
+Drag a recipe from the **Recipes to Joomla** card onto a day of the strip, or onto the day shown: while you drag,
+the days light up to show where it can go. Or press **+** (on a phone, where nothing drags) and search for a recipe
+by its name or keywords. A short form then asks:
+
+- the **day** (the one you dropped it on; the arrows move it),
+- the **meal**: Breakfast, Lunch, Dinner, or your own meal types, with their times; on today, the next one still
+  ahead is chosen for you, on another day Dinner,
+- the **servings** (the recipe's own to start with),
+- a **note**, if you want one,
+- whether its **ingredients go on the shopping list**.
+
+**Plan it** adds it to Tandoor's meal plan, the same as the `tandoor.add_to_meal_plan` action, and the card shows
+that day with the new meal. The sensors and the shopping list follow at their next update.
+
+### The shopping list
+
+When the shopping list has something left to buy, a cart shows in the card's header with how many items. A tap
+lists them, with the recipe each comes from; **Open the list** goes to its To-do list (Settings → the Tandoor
+shopping list), where they are checked off, here or in the Home Assistant app on a phone.
+
 ```yaml
 type: custom:tandoor-meals-card
 title: Meals        # optional: "Today's meals" on today, "Meals" on the other days otherwise
 space: Home         # optional: with more than one Tandoor space, its title or config entry ID
 ```
 
-The card reads three weeks of the meal plan at a time (one back, two ahead), and again every 10 minutes and on the
-reload button. It needs nothing else: no entity, no helper.
+The card reads three weeks of the meal plan at a time (one back, two ahead), with the meal types and the shopping
+list, and again every 10 minutes and on the reload button. It needs nothing else: no entity, no helper. Planning
+needs a Home Assistant user allowed to call actions (an administrator, or a user without the read-only limit).
 
 ## Recipes to Joomla
 
