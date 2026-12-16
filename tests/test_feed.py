@@ -9,19 +9,27 @@ from __future__ import annotations
 from datetime import timedelta
 
 from aiohttp import ClientError
+import pytest
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.core_config import async_process_ha_core_config
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.tandoor.const import CONF_FEED_TOKEN, CONF_MEAL_LENGTH, CONF_MEAL_TIMES
-from custom_components.tandoor.feed import TandoorFeedView, _fold, feed_path, to_ics
+from custom_components.tandoor.feed import _fold, feed_path, to_ics
 
 from .conftest import API, URL, load, page
+
+
+@pytest.fixture
+async def web(hass: HomeAssistant) -> None:
+    """The web server up before the integration, as in Home Assistant: the integration then registers the feed."""
+    assert await async_setup_component(hass, "http", {})
 
 
 def unfold(ics: str) -> list[str]:
@@ -30,14 +38,13 @@ def unfold(ics: str) -> list[str]:
 
 
 async def test_feed(
-    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_client_no_auth, hass_ws_client
+    hass: HomeAssistant, web: None, setup_integration: MockConfigEntry, hass_client_no_auth, hass_ws_client
 ) -> None:
     """The meal plan, without signing in, at the secret address: timed meals in UTC, the others all day."""
     entry = setup_integration
     token = entry.data[CONF_FEED_TOKEN]
     assert len(token) >= 40
     client = await hass_client_no_auth()
-    hass.http.register_view(TandoorFeedView(hass))  # the web server starts after the integration in tests
     resp = await client.get(feed_path(entry))
     assert resp.status == 200
     assert resp.headers["Content-Type"].startswith("text/calendar")
@@ -60,12 +67,11 @@ async def test_feed(
 
 
 async def test_feed_refused(
-    hass: HomeAssistant, setup_integration: MockConfigEntry, mock_api: AiohttpClientMocker, hass_client_no_auth
+    hass: HomeAssistant, web: None, setup_integration: MockConfigEntry, mock_api: AiohttpClientMocker, hass_client_no_auth
 ) -> None:
     """A wrong token or entry: not found, the same way; Tandoor down or the entry unloaded: try later."""
     entry = setup_integration
     client = await hass_client_no_auth()
-    hass.http.register_view(TandoorFeedView(hass))  # the web server starts after the integration in tests
     assert (await client.get(f"/api/tandoor/calendar/{entry.entry_id}/wrong/meals.ics")).status == 404
     assert (await client.get(f"/api/tandoor/calendar/nope/{entry.data[CONF_FEED_TOKEN]}/meals.ics")).status == 404
     mock_api.clear_requests()
@@ -101,7 +107,7 @@ async def test_feed_token_kept(hass: HomeAssistant, setup_integration: MockConfi
 
 
 async def test_options_meal_times(
-    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_client_no_auth
+    hass: HomeAssistant, web: None, setup_integration: MockConfigEntry, hass_client_no_auth
 ) -> None:
     """The meal types without a time in Tandoor (Breakfast, Lunch) get one, suggested by name; the meal length."""
     entry = setup_integration
@@ -124,7 +130,6 @@ async def test_options_meal_times(
     lunch = next(m for m in entry.runtime_data.coordinator.data.meals if m.meal_type == "Lunch")
     assert lunch.meal_time is not None and lunch.meal_time.strftime("%H:%M") == "12:15"
     client = await hass_client_no_auth()
-    hass.http.register_view(TandoorFeedView(hass))
     lines = unfold(await (await client.get(feed_path(entry))).text())
     noon = dt_util.as_utc(dt_util.start_of_local_day(dt_util.now().date()) + timedelta(hours=12, minutes=15))
     assert f"DTSTART;VALUE=DATE-TIME:{noon:%Y%m%dT%H%M%SZ}" in lines
@@ -189,15 +194,3 @@ def test_ics_text_and_folding() -> None:
     assert not any(line.startswith("URL:") for line in lines)
     assert _fold("short") == "short"
 
-
-async def test_feed_view_registered(hass: HomeAssistant, config_entry: MockConfigEntry, mock_api) -> None:
-    """With the web server up, setting up the integration registers the feed."""
-    from homeassistant.setup import async_setup_component  # noqa: PLC0415
-
-    assert await async_setup_component(hass, "http", {})
-    config_entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(config_entry.entry_id)
-    assert any(
-        getattr(r, "resource", None) and "tandoor/calendar" in str(r.resource.canonical)
-        for r in hass.http.app.router.routes()
-    )
