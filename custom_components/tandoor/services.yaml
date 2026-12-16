@@ -129,6 +129,27 @@ add_to_shopping_list:
         text:
           multiple: true
 
+send_shopping_list:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: tandoor
+    to:
+      required: true
+      example: notify.mobile_app_iphone
+      selector:
+        text:
+    target:
+      example: "15125550123"
+      selector:
+        text:
+          multiple: true
+    title:
+      example: Shopping list
+      selector:
+        text:
+
 get_recipe:
   fields:
     config_entry_id:

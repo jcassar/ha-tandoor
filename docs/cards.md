@@ -70,6 +70,19 @@ When the shopping list has something left to buy, a cart shows in the card's hea
 lists them, with the recipe each comes from; **Open the list** goes to its To-do list (Settings → the Tandoor
 shopping list), where they are checked off, here or in the Home Assistant app on a phone.
 
+**Send to a phone** sends what is still to buy (`tandoor.send_shopping_list`). When the WhatsApp integration is
+installed, WhatsApp comes first: give the number (with its country code) or the group once, the device remembers
+it. Each phone with the Home Assistant app is a button too, for a notification that opens the list in Tandoor; it
+is the way when WhatsApp is not installed. The card's options can set them:
+
+```yaml
+type: custom:tandoor-meals-card
+whatsapp: "15125550123"        # the number WhatsApp sends to, until one is typed
+send_to:                       # instead of the phones found
+  - to: notify.mobile_app_iphone
+    name: My iPhone
+```
+
 ```yaml
 type: custom:tandoor-meals-card
 title: Meals        # optional: "Today's meals" on today, "Meals" on the other days otherwise

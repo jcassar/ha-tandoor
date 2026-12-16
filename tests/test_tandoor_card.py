@@ -127,3 +127,4 @@ def test_tandoor_card_file() -> None:
     assert "function tcconvert(" in text and "function tctemperatures(" in text
     meals = (TANDOOR_CARD_FILE.parent / "tandoor-meals-card.js").read_text(encoding="utf-8")
     assert "window.tandoorOpenRecipe" in meals and "data-recipe=" in meals
+    assert "send_shopping_list" in meals and "services.whatsapp" in meals

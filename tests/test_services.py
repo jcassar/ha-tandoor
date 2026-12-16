@@ -406,3 +406,45 @@ async def test_get_recipe(
     with pytest.raises(ServiceValidationError) as err:
         await act(hass, "get_recipe", {"name": "Nothing"})
     assert err.value.translation_key == "recipe_not_found"
+
+
+async def test_send_shopping_list(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, setup_integration: MockConfigEntry
+) -> None:
+    """What is still to buy, to a phone's Companion app, a notify entity, or WhatsApp."""
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    phone = async_mock_service(hass, "notify", "mobile_app_iphone")
+    entity = async_mock_service(hass, "notify", "send_message")
+    whatsapp = async_mock_service(hass, "whatsapp", "send_message")
+    hass.states.async_set("notify.iphone", "unknown")
+
+    answer = await act(hass, "send_shopping_list", {"to": "notify.mobile_app_iphone"})
+    assert answer == {"items": 2, "sent_to": "notify.mobile_app_iphone"}
+    sent = phone[0].data
+    assert sent["title"] == "Shopping list (2 items)"
+    assert sent["message"] == "• 2 kg potatoes\n• milk"  # eggs are checked off
+    assert sent["data"]["url"] == f"{URL}/shopping"
+
+    await act(hass, "send_shopping_list", {"to": "notify.iphone", "title": "Groceries"}, response=False)
+    assert entity[0].data["entity_id"] == "notify.iphone"
+    assert entity[0].data["title"] == "Groceries (2 items)"
+    assert entity[0].data["message"].endswith(f"\n\n{URL}/shopping")
+
+    await act(hass, "send_shopping_list", {"to": "whatsapp.send_message", "target": "15125550123"})
+    assert whatsapp[0].data["target"] == ["15125550123"]
+    assert whatsapp[0].data["message"].startswith("*Shopping list (2 items)*\n• 2 kg potatoes")
+
+    with pytest.raises(ServiceValidationError) as err:
+        await act(hass, "send_shopping_list", {"to": "whatsapp"})
+    assert err.value.translation_key == "whatsapp_target"
+    with pytest.raises(ServiceValidationError) as err:
+        await act(hass, "send_shopping_list", {"to": "notify.nobody"})
+    assert err.value.translation_key == "unknown_destination"
+
+
+async def test_shopping_message_empty() -> None:
+    """An empty list says so."""
+    from custom_components.tandoor.services import shopping_message
+
+    assert shopping_message([], "Shopping list", None) == ("Shopping list (0 items)", "Nothing to buy.")

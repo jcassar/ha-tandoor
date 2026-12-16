@@ -8,6 +8,7 @@ Every action takes `config_entry_id` when more than one Tandoor space is set up.
 | `tandoor.import_recipe` | Adds a recipe (below) | `recipe_id`, `name`, `url`, `created`, `duplicate`, `method`, `steps`, `ingredients`, `image` |
 | `tandoor.add_to_meal_plan` | Plans a recipe (`recipe_id`) or a titled meal (`title`) on `date` (today when left out), optionally to `to_date`, as `meal_type` (a name such as Dinner, or an ID; Tandoor's first meal type when left out), with `servings` (the recipe's own when left out) and a `note`. `add_to_shopping_list: true` puts the recipe's ingredients on the shopping list too. | The new meal |
 | `tandoor.add_to_shopping_list` | Puts a recipe's ingredients (`recipe_id`, for `servings`) and/or `items` ("5 lb potatoes") on the shopping list | `items_added` |
+| `tandoor.send_shopping_list` | Sends what is still to buy to a phone, `to`: a notify entity (`notify.iphone`), a notify action (`notify.mobile_app_iphone`; a tap on the notification opens the list in Tandoor), or `whatsapp.send_message` with the number or group in `target` (the WhatsApp integration). `title` is "Shopping list" when left out. | `items`, `sent_to` |
 | `tandoor.get_recipe` | Reads one recipe, by `recipe_id` or `name` (the exact name, else the first found); `include_image` (on) puts its picture at the top of the HTML | `recipe_id`, `name`, `description`, `url`, `source_url`, `image_url`, `servings`, `servings_text`, `working_time`, `waiting_time`, `keywords`, `ingredients` (lines), `steps` (text), and `html`: the whole recipe as an article ([to Joomla](joomla.md)) |
 | `tandoor.whats_for` | Says what is planned, for a `question` as said after "what's for": `dinner`, `tonight`, `lunch tomorrow`, `breakfast on Saturday`, `yesterday`; the next meal when left out ([Voice](voice.md)) | `speech` ("Tonight's dinner is Lasagna, at 6 PM."), `day`, `meal_type`, `meals`, `meal_plan_url` |
 | `tandoor.get_recipes` | Finds recipes: `query` (every recipe when left out), `limit` (10) | `recipes`: `id`, `name`, `description`, `url`, `keywords`, `rating`, `last_cooked`, `working_time`, `waiting_time` |
@@ -70,3 +71,26 @@ actions:
 ```
 
 [← Back to the README](../README.md)
+
+The shopping list on WhatsApp every Saturday morning, else on the phone:
+
+```yaml
+triggers:
+  - trigger: time
+    at: "08:00:00"
+conditions:
+  - condition: time
+    weekday: sat
+actions:
+  - if:
+      - "{{ integration_entities('whatsapp') | count > 0 }}"  # WhatsApp installed
+    then:
+      - action: tandoor.send_shopping_list
+        data:
+          to: whatsapp.send_message
+          target: "15125550123"
+    else:
+      - action: tandoor.send_shopping_list
+        data:
+          to: notify.mobile_app_iphone
+```

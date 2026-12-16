@@ -139,6 +139,12 @@
     },
     "recipe_not_found": {
       "message": "No recipe {name} in Tandoor."
+    },
+    "unknown_destination": {
+      "message": "{to} is neither a notify entity nor an action."
+    },
+    "whatsapp_target": {
+      "message": "WhatsApp needs a target: the phone number or group to send to."
     }
   },
   "services": {
@@ -261,6 +267,28 @@
         "items": {
           "name": "Items",
           "description": "Things to buy, as you would write them: 5 lb potatoes."
+        }
+      }
+    },
+    "send_shopping_list": {
+      "name": "Send the shopping list",
+      "description": "Sends what is still to buy to a phone: a notify entity or action (the Companion app), or WhatsApp.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Tandoor space",
+          "description": "Needed only when more than one is set up."
+        },
+        "to": {
+          "name": "To",
+          "description": "A notify entity (notify.iphone), a notify action (notify.mobile_app_iphone), or whatsapp.send_message."
+        },
+        "target": {
+          "name": "Target",
+          "description": "For WhatsApp: the phone number or group. For a notify action that takes targets: its targets."
+        },
+        "title": {
+          "name": "Title",
+          "description": "The message's title (Shopping list when left out)."
         }
       }
     },

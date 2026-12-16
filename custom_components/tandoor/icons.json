@@ -40,6 +40,9 @@
     },
     "get_recipe": {
       "service": "mdi:book-open-page-variant"
+    },
+    "send_shopping_list": {
+      "service": "mdi:cellphone-arrow-down"
     }
   }
 }

@@ -1,4 +1,4 @@
-"""The integration's actions: import a recipe, plan a meal, add to the shopping list, find recipes.
+"""The integration's actions: import a recipe, plan a meal, add to or send the shopping list, find recipes.
 
 tandoor.import_recipe takes a web page's URL, HTML (a Joomla article, say), schema.org Recipe JSON, or a name with
 ingredients and steps. Tandoor's importer reads it; a page it finds no recipe in is read here (recipe.py) and
@@ -47,6 +47,7 @@ SERVICE_ADD_TO_SHOPPING_LIST = "add_to_shopping_list"
 SERVICE_GET_RECIPES = "get_recipes"
 SERVICE_GET_RECIPE = "get_recipe"
 SERVICE_WHATS_FOR = "whats_for"
+SERVICE_SEND_SHOPPING_LIST = "send_shopping_list"
 
 ENTRY = {vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string}
 
@@ -98,6 +99,15 @@ SHOPPING_SCHEMA = vol.Schema(
         vol.Optional("recipe_id"): vol.All(vol.Coerce(int), vol.Range(min=1)),
         vol.Optional("servings"): vol.All(vol.Coerce(float), vol.Range(min=0.1, max=1000)),
         vol.Optional("items"): vol.All(cv.ensure_list, [cv.string]),
+    }
+)
+
+SEND_SHOPPING_SCHEMA = vol.Schema(
+    {
+        **ENTRY,
+        vol.Required("to"): vol.All(cv.string, vol.Length(min=3, max=255)),
+        vol.Optional("target"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("title"): vol.All(cv.string, vol.Length(max=100)),
     }
 )
 
@@ -392,6 +402,56 @@ async def get_recipe(client: TandoorClient, data: dict[str, Any]) -> dict[str, A
     return out
 
 
+def shopping_message(items: list[Any], title: str, link: str | None, bold: str = "") -> tuple[str, str]:
+    """The shopping list as a message: its title, and a line per item to buy ("• 2 kg potatoes"), the link last."""
+    lines = sorted({item.summary.strip() for item in items if item.summary.strip()}, key=str.lower)
+    head = f"{title} ({len(lines)} {'item' if len(lines) == 1 else 'items'})"
+    body = "\n".join(f"• {line}" for line in lines) if lines else "Nothing to buy."
+    if link:
+        body += f"\n\n{link}"
+    return head, f"{bold}{head}{bold}\n{body}" if bold else body
+
+
+async def send_shopping_list(hass: HomeAssistant, entry: TandoorConfigEntry, data: dict[str, Any]) -> dict[str, Any]:
+    """The items still to buy, sent to a phone: a notify entity (notify.iphone), a notify action
+    (notify.mobile_app_iphone, tapping the notification opens the list in Tandoor), or WhatsApp
+    (whatsapp.send_message, to the number or group in target)."""
+    runtime = entry.runtime_data
+    await runtime.coordinator.async_refresh()
+    items = runtime.coordinator.data.to_buy if runtime.coordinator.data else []
+    link = f"{runtime.client.url}/shopping"
+    title = data.get("title") or "Shopping list"
+    to = data["to"].strip()
+    target = data.get("target")
+    domain, _, service = to.partition(".")
+    if domain == "whatsapp":
+        if not target:
+            _invalid("whatsapp_target")
+        _, message = shopping_message(items, title, link, bold="*")
+        await hass.services.async_call(
+            "whatsapp", service or "send_message", {"target": target, "message": message}, blocking=True
+        )
+    elif domain == "notify" and hass.states.get(to) is not None:
+        head, message = shopping_message(items, title, link)
+        await hass.services.async_call(
+            "notify", "send_message", {"entity_id": to, "title": head, "message": message}, blocking=True
+        )
+    elif hass.services.has_service(domain, service):
+        head, message = shopping_message(items, title, None if service.startswith("mobile_app_") else link)
+        call: dict[str, Any] = {"title": head, "message": message}
+        if target:
+            call["target"] = target
+        if service.startswith("mobile_app_"):
+            # A tap on the notification opens the list (iOS: url, Android: clickAction).
+            call["data"] = {"url": link, "clickAction": link}
+        await hass.services.async_call(domain, service, call, blocking=True)
+    else:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="unknown_destination", translation_placeholders={"to": to}
+        )
+    return {"items": len(items), "sent_to": to}
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Registers the actions."""
@@ -446,6 +506,21 @@ def async_setup_services(hass: HomeAssistant) -> None:
         except TandoorError as err:
             _raise(err)
 
+    async def send(call: ServiceCall) -> ServiceResponse:
+        entry = _entry(hass, call)
+        try:
+            result = await send_shopping_list(hass, entry, dict(call.data))
+        except TandoorError as err:
+            _raise(err)
+        return result if call.return_response else None
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SEND_SHOPPING_LIST,
+        send,
+        schema=SEND_SHOPPING_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     hass.services.async_register(
         DOMAIN,
         SERVICE_WHATS_FOR,
