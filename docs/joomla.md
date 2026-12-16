@@ -1,7 +1,7 @@
 <!-- Copyright (c) 2026 Cassar & Son Industries L.L.C. SPDX-License-Identifier: GPL-3.0-or-later -->
 # From Tandoor to Joomla
 
-With the [Joomla integration](https://github.com/jcassar/ha-joomla) (1.7 or newer), a Tandoor recipe becomes an
+With the [Joomla integration](https://github.com/jcassar/ha-joomla) (1.8 or newer), a Tandoor recipe becomes an
 article on your Joomla site. `tandoor.get_recipe` reads the recipe and writes it as an article's HTML;
 `joomla.create_article` publishes it.
 
@@ -66,6 +66,7 @@ sequence:
       state: "{{ 'published' if publish else 'unpublished' }}"
       image: "{{ found.image_url or '' }}"
       image_folder: recipes
+      access: registered
       alias: "{{ found.name | slugify | replace('_', '-') }}"
       note: "Tandoor recipe {{ found.recipe_id }}"
     response_variable: article
@@ -82,6 +83,26 @@ Run it from the script's page, a dashboard button, or the voice assistant ("run 
 **Sent twice?** The script gives the article an alias made from the recipe's name, and Joomla refuses a second
 article with the same alias in the same category, so a recipe is not posted twice by mistake. To post it again, delete or
 rename the first article.
+
+## Only for family members
+
+`access: registered` in the script makes each recipe readable only by signed-in users. Give the **Recipes**
+category the same access (Content → Categories → Recipes → Access: Registered), so its list is hidden too.
+
+## A Recipes menu with a carousel
+
+The recipes as a slideshow, one slide per recipe (its picture, its name and the start of its description), each
+opening the recipe. Joomla has no carousel of its own, but its Cassiopeia template carries Bootstrap's, so two
+files in your template do it, with no extension to install:
+
+1. System → Site Templates → your template (best a child template, which a Joomla update leaves alone) →
+   **Manage Folders**: make `html/com_content/category`.
+2. **New File** → that folder → upload [carousel.php](joomla/carousel.php) and [carousel.xml](joomla/carousel.xml).
+3. Menus → Main Menu → **New**: title *Recipes*, type **Articles → Category Carousel**, category *Recipes*,
+   access *Registered*. Its **Carousel** tab sets how many slides (20), their order (newest first) and the seconds
+   per slide (6).
+
+New recipes join the carousel as they are published.
 
 ## The other way: a Joomla article into Tandoor
 

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The "Category Carousel" menu item type (Menus → Add Menu Item → Articles), for carousel.php beside it.
+  Copyright (c) 2026 Cassar & Son Industries L.L.C.
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<metadata>
+	<layout title="Category Carousel">
+		<message><![CDATA[One slide per article of a category: its intro picture, its title and the start of its text, each linking to the article.]]></message>
+	</layout>
+	<fields name="request">
+		<fieldset name="request" addfieldprefix="Joomla\Component\Categories\Administrator\Field">
+			<field name="id" type="modal_category" label="JGLOBAL_CHOOSE_CATEGORY_LABEL" extension="com_content"
+				required="true" select="true" new="true" edit="true" clear="true"/>
+		</fieldset>
+	</fields>
+	<fields name="params">
+		<fieldset name="carousel" label="Carousel">
+			<field name="display_num" type="number" label="Slides" description="How many articles, newest first." default="20" min="1" max="100" filter="integer"/>
+			<field name="orderby_sec" type="list" label="Order" default="rdate" validate="options">
+				<option value="rdate">Newest first</option>
+				<option value="date">Oldest first</option>
+				<option value="alpha">Title, A to Z</option>
+				<option value="order">Ordering</option>
+				<option value="random">Random</option>
+			</field>
+			<field name="carousel_interval" type="number" label="Seconds per slide" default="6" min="2" max="60" filter="integer"/>
+		</fieldset>
+	</fields>
+</metadata>
