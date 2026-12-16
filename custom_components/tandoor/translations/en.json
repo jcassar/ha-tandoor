@@ -303,6 +303,20 @@
           "description": "How many recipes at most."
         }
       }
+    },
+    "whats_for": {
+      "name": "What's for a meal",
+      "description": "Says what is planned for a meal or a day, in a sentence to speak (\"Tonight's dinner is Lasagna, at 6 PM.\"); returns it with the meals.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Tandoor space",
+          "description": "Needed only when more than one is set up."
+        },
+        "question": {
+          "name": "Question",
+          "description": "What comes after \"what's for\": dinner, tonight, lunch tomorrow, breakfast on Saturday, yesterday. Left out: the next meal."
+        }
+      }
     }
   }
 }

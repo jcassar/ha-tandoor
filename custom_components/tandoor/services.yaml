@@ -167,3 +167,14 @@ get_recipes:
           min: 1
           max: 100
           mode: box
+
+whats_for:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: tandoor
+    question:
+      example: "dinner tomorrow"
+      selector:
+        text:

@@ -31,6 +31,7 @@ from homeassistant.util import dt as dt_util
 from .api import TandoorClient, TandoorError, TandoorResponseError
 from .const import ATTR_CONFIG_ENTRY_ID, DOMAIN, LOGGER
 from .coordinator import TandoorConfigEntry, to_meal
+from .whatsfor import answer
 from .recipe import (
     build_schema,
     html_to_schema,
@@ -45,6 +46,7 @@ SERVICE_ADD_TO_MEAL_PLAN = "add_to_meal_plan"
 SERVICE_ADD_TO_SHOPPING_LIST = "add_to_shopping_list"
 SERVICE_GET_RECIPES = "get_recipes"
 SERVICE_GET_RECIPE = "get_recipe"
+SERVICE_WHATS_FOR = "whats_for"
 
 ENTRY = {vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string}
 
@@ -73,6 +75,8 @@ IMPORT_SCHEMA = vol.Schema(
         vol.Optional("skip_duplicates", default=True): cv.boolean,
     }
 )
+
+WHATS_FOR_SCHEMA = vol.Schema({**ENTRY, vol.Optional("question"): vol.All(cv.string, vol.Length(max=200))})
 
 MEAL_PLAN_SCHEMA = vol.Schema(
     {
@@ -433,6 +437,20 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_GET_RECIPE,
         handler(get_recipe, False),
         schema=GET_RECIPE_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    async def whats_for(call: ServiceCall) -> ServiceResponse:
+        entry = _entry(hass, call)
+        try:
+            return await answer(entry, call.data.get("question"))
+        except TandoorError as err:
+            _raise(err)
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_WHATS_FOR,
+        whats_for,
+        schema=WHATS_FOR_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(

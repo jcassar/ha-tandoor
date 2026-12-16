@@ -33,4 +33,9 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install ${{ matrix.harness }}
       - run: pip show homeassistant | head -2
+      # The voice assistant's sentence matching (hassil, home-assistant-intents), for the blueprint tests: the
+      # versions that Home Assistant release pins.
+      - run: >-
+          pip install $(python -c "import json, pathlib, homeassistant;
+          print(' '.join(json.loads((pathlib.Path(homeassistant.__file__).parent / 'components/conversation/manifest.json').read_text())['requirements']))")
       - run: pytest --cov --cov-report=term-missing --cov-fail-under=95

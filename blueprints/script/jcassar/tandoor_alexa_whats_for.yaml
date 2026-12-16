@@ -1,0 +1,83 @@
+# Copyright (c) 2026 Cassar & Son Industries L.L.C.
+# SPDX-License-Identifier: GPL-3.0-or-later
+blueprint:
+  name: "Tandoor: Alexa, what's for dinner?"
+  description: >-
+    The answer to one question ("dinner", "breakfast tomorrow" ...), said by the Echo you asked. Make one script per
+    question, expose it to Alexa (Home Assistant Cloud: Settings > Voice assistants > Expose), then in the Alexa app
+    add a routine: When you say "what's for dinner", Smart Home > the script. For an Echo to answer, the Alexa Media
+    Player integration (HACS), which also tells which Echo heard you; voice satellites can answer too, or instead.
+  domain: script
+  author: jcassar
+  homeassistant:
+    min_version: "2026.2.0"
+  source_url: https://github.com/jcassar/ha-tandoor/blob/main/blueprints/script/jcassar/tandoor_alexa_whats_for.yaml
+  input:
+    question:
+      name: Question
+      description: >-
+        What comes after "what's for": dinner, tonight, lunch tomorrow ... Empty for the next meal.
+      default: "dinner"
+      selector:
+        text:
+    fallback:
+      name: Echo
+      description: The Echo that answers when Alexa Media Player cannot tell which one heard you (Alexa Media Player).
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: media_player
+              integration: alexa_media
+    satellites:
+      name: Voice satellites
+      description: Voice satellites that say the answer too (or alone, without Alexa Media Player).
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: assist_satellite
+
+sequence:
+  - variables:
+      question: !input question
+      fallback: !input fallback
+      satellites: !input satellites
+      # Alexa Media Player's Echos have last_called.
+      alexa: "{{ states.media_player | selectattr('attributes.last_called', 'defined') | list | count > 0 }}"
+  - if: "{{ alexa }}"
+    then:
+      - action: alexa_media.update_last_called
+        continue_on_error: true
+      - delay:
+          seconds: 2
+  - variables:
+      echo: >-
+        {{ states.media_player | selectattr('attributes.last_called', 'defined')
+           | selectattr('attributes.last_called', 'eq', true) | map(attribute='entity_id') | first
+           | default(fallback, true) }}
+  - action: tandoor.whats_for
+    data:
+      question: "{{ question }}"
+    response_variable: answer
+  - if: "{{ alexa and echo | length > 0 }}"
+    then:
+      - action: notify.alexa_media
+        data:
+          message: "{{ answer.speech }}"
+          target: "{{ echo }}"
+          data:
+            type: tts
+        continue_on_error: true
+  - if: "{{ satellites | length > 0 }}"
+    then:
+      - action: assist_satellite.announce
+        target:
+          entity_id: "{{ satellites }}"
+        data:
+          message: "{{ answer.speech }}"
+          preannounce: false
+        continue_on_error: true
+
+mode: single

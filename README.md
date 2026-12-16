@@ -50,6 +50,11 @@ until its time has passed, then tomorrow's breakfast), for automations, or to ha
 meal's time (Dinner at 18:30) or all day, any month. Subscribe from your phone or Google Calendar, and the meal plan
 stays in sync there, through Home Assistant Cloud away from home.
 
+**🗣️ "What's for dinner?"** Ask your voice assistant (an AI one finds the answer by itself), or Alexa: "Tonight's
+dinner is Lasagna, at 6 PM." Meals announced on your speakers before their time, and a reminder on your phone when
+nothing is planned for tomorrow. Ready-made blueprints, one click to import.
+[Voice](https://github.com/jcassar/ha-tandoor/blob/main/docs/voice.md)
+
 **🛒 The shopping list as a To-do list.** Tick items off from the phone, the watch or a voice assistant, and
 Tandoor knows. Add "5 lb potatoes" and Tandoor files it as 5 lb of potatoes.
 
@@ -106,6 +111,7 @@ Done. Your Tandoor space is in Settings → Devices & services → Tandoor Recip
 - **Documentation:** [cards](https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md),
   [entities](https://github.com/jcassar/ha-tandoor/blob/main/docs/entities.md),
   [actions](https://github.com/jcassar/ha-tandoor/blob/main/docs/actions.md),
+  [voice](https://github.com/jcassar/ha-tandoor/blob/main/docs/voice.md),
   [Tandoor and Joomla](https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md),
   [installation](https://github.com/jcassar/ha-tandoor/blob/main/docs/installation.md),
   [troubleshooting](https://github.com/jcassar/ha-tandoor/blob/main/docs/troubleshooting.md).

@@ -1,0 +1,162 @@
+# Copyright (c) 2026 Cassar & Son Industries L.L.C.
+# SPDX-License-Identifier: GPL-3.0-or-later
+blueprint:
+  name: "Tandoor: announce meals"
+  description: >-
+    Says what's for dinner (or any meal) a little before its time: "Dinner in 15 minutes: Lasagna and garlic bread."
+    On voice satellites (with their chime), on speakers through a text-to-speech engine, and on Amazon Echo devices
+    (with the Alexa Media Player integration). A meal is announced when its meal type has a time (Tandoor's, or the
+    one in the integration's options); all-day meals are not.
+  domain: automation
+  author: jcassar
+  homeassistant:
+    min_version: "2026.2.0"
+  source_url: https://github.com/jcassar/ha-tandoor/blob/main/blueprints/automation/jcassar/tandoor_announce_meals.yaml
+  input:
+    meal_plan:
+      name: Meal plan
+      description: The Tandoor meal plan calendar.
+      selector:
+        entity:
+          filter:
+            - domain: calendar
+              integration: tandoor
+    lead:
+      name: When
+      description: How long before the meal's time.
+      default: "-00:15:00"
+      selector:
+        select:
+          options:
+            - { value: "00:00:00", label: "At the meal's time" }
+            - { value: "-00:05:00", label: "5 minutes before" }
+            - { value: "-00:10:00", label: "10 minutes before" }
+            - { value: "-00:15:00", label: "15 minutes before" }
+            - { value: "-00:20:00", label: "20 minutes before" }
+            - { value: "-00:30:00", label: "30 minutes before" }
+            - { value: "-00:45:00", label: "45 minutes before" }
+            - { value: "-01:00:00", label: "1 hour before" }
+            - { value: "-02:00:00", label: "2 hours before" }
+    meal_types:
+      name: Meals to announce
+      description: The meal types to announce, as Tandoor names them (Dinner, Lunch ...). Empty for every one.
+      default: []
+      selector:
+        text:
+          multiple: true
+    satellites:
+      name: Voice satellites
+      description: Announced with their chime, in their voice assistant's voice.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: assist_satellite
+    speakers:
+      name: Speakers
+      description: Other speakers (Sonos, Google, Kodi ...), through the text-to-speech engine below.
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: media_player
+    tts_engine:
+      name: Text-to-speech engine
+      description: For the speakers above.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: tts
+    echos:
+      name: Amazon Echo devices
+      description: Needs the Alexa Media Player integration (HACS).
+      default: []
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: media_player
+              integration: alexa_media
+    message:
+      name: Message
+      description: >-
+        Your own words, if you like. {meal} is the meal type, {dishes} what is planned, {minutes} how long before.
+        Empty: "Dinner in 15 minutes: Lasagna." (or "Time for dinner: Lasagna.").
+      default: ""
+      selector:
+        text:
+
+triggers:
+  - trigger: calendar
+    event: start
+    entity_id: !input meal_plan
+    offset: !input lead
+
+variables:
+  wanted: !input meal_types
+  custom: !input message
+  satellites: !input satellites
+  speakers: !input speakers
+  tts_engine: !input tts_engine
+  echos: !input echos
+  lead: !input lead
+  meal: "{{ trigger.calendar_event.summary.split(':')[0] | trim }}"
+  minutes: >-
+    {% set p = lead.lstrip('-').split(':') %}{{ (p[0] | int) * 60 + (p[1] | int) }}
+
+conditions:
+  - "{{ not trigger.calendar_event.all_day }}"
+  - "{{ wanted | length == 0 or meal | lower in wanted | map('lower') | map('trim') | list }}"
+
+actions:
+  # Every dish of that meal, in one sentence (each dish is its own event: the first one speaks for all).
+  - action: tandoor.whats_for
+    data:
+      question: "{{ meal }} {{ as_datetime(trigger.calendar_event.start).strftime('%A') }}"
+    response_variable: answer
+  - variables:
+      names: "{{ answer.meals | map(attribute='name') | unique | list }}"
+      dishes: >-
+        {% if names | length < 3 %}{{ names | join(' and ') }}{% else %}{{ names[:-1] | join(', ') }}, and {{ names[-1] }}{% endif %}
+      text: >-
+        {% if custom %}{{ custom | replace('{meal}', meal) | replace('{dishes}', dishes) | replace('{minutes}', minutes) }}
+        {% elif minutes | int == 0 %}Time for {{ meal | lower }}: {{ dishes }}.
+        {% elif minutes | int >= 60 and minutes | int % 60 == 0 %}{{ meal }} in {{ (minutes | int / 60) | int }} hour{{ 's' if minutes | int > 60 }}: {{ dishes }}.
+        {% else %}{{ meal }} in {{ minutes }} minutes: {{ dishes }}.{% endif %}
+  - condition: template
+    value_template: "{{ names | length > 0 }}"
+  - parallel:
+      - if: "{{ satellites | length > 0 }}"
+        then:
+          - action: assist_satellite.announce
+            target:
+              entity_id: "{{ satellites }}"
+            data:
+              message: "{{ text }}"
+            continue_on_error: true
+      - if: "{{ speakers | length > 0 and tts_engine | length > 0 }}"
+        then:
+          - action: tts.speak
+            target:
+              entity_id: "{{ tts_engine }}"
+            data:
+              media_player_entity_id: "{{ speakers }}"
+              message: "{{ text }}"
+            continue_on_error: true
+      - if: "{{ echos | length > 0 }}"
+        then:
+          - action: notify.alexa_media
+            data:
+              message: "{{ text }}"
+              target: "{{ echos }}"
+              data:
+                type: announce
+            continue_on_error: true
+  # Holds the other dishes' triggers of the same meal (mode single drops them).
+  - delay: "00:01:00"
+
+mode: single
+max_exceeded: silent

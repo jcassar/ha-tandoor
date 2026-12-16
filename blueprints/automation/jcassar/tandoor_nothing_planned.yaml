@@ -1,0 +1,61 @@
+# Copyright (c) 2026 Cassar & Son Industries L.L.C.
+# SPDX-License-Identifier: GPL-3.0-or-later
+blueprint:
+  name: "Tandoor: nothing planned tomorrow"
+  description: >-
+    In the evening, if Tandoor's meal plan has nothing for tomorrow (or for a meal you choose), sends a notification
+    to your phones, with a tap to Tandoor's meal plan.
+  domain: automation
+  author: jcassar
+  homeassistant:
+    min_version: "2026.2.0"
+  source_url: https://github.com/jcassar/ha-tandoor/blob/main/blueprints/automation/jcassar/tandoor_nothing_planned.yaml
+  input:
+    at:
+      name: When
+      default: "19:00:00"
+      selector:
+        time:
+    meal:
+      name: Meal
+      description: A meal type to check (Dinner ...), or empty for any meal of the day.
+      default: ""
+      selector:
+        text:
+    phones:
+      name: Phones
+      description: The Home Assistant app on each phone to notify.
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: mobile_app
+
+triggers:
+  - trigger: time
+    at: !input at
+
+variables:
+  meal: !input meal
+  phones: !input phones
+
+actions:
+  - action: tandoor.whats_for
+    data:
+      question: "{{ meal }} tomorrow"
+    response_variable: answer
+  - condition: template
+    value_template: "{{ answer.meals | length == 0 }}"
+  - repeat:
+      for_each: "{{ phones }}"
+      sequence:
+        - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+          data:
+            title: "Meal plan"
+            message: "{{ answer.speech }} Plan it in Tandoor?"
+            data:
+              url: "{{ answer.meal_plan_url }}"
+              clickAction: "{{ answer.meal_plan_url }}"
+          continue_on_error: true
+
+mode: single

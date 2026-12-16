@@ -1,0 +1,39 @@
+# Copyright (c) 2026 Cassar & Son Industries L.L.C.
+# SPDX-License-Identifier: GPL-3.0-or-later
+blueprint:
+  name: "Tandoor: what's for dinner?"
+  description: >-
+    Ask Home Assistant's voice assistant "What's for dinner?", "What's for lunch tomorrow?", "What are we having
+    tonight?" or "What's the next meal?", and it answers from Tandoor's meal plan: "Tonight's dinner is Lasagna, at
+    6 PM." With an AI voice assistant (Google AI, OpenAI ...), no blueprint is needed: it asks Tandoor by itself.
+    With one set to prefer handling commands locally, these sentences answer first.
+  domain: automation
+  author: jcassar
+  homeassistant:
+    min_version: "2026.2.0"
+  source_url: https://github.com/jcassar/ha-tandoor/blob/main/blueprints/automation/jcassar/tandoor_whats_for.yaml
+
+triggers:
+  - trigger: conversation
+    command:
+      - "what's for {question}"
+      - "what is for {question}"
+      - "what are we (having|eating) [for] {question}"
+      - "what's on the menu [for] {question}"
+      - "what is on the menu [for] {question}"
+      - "what's [the] next meal"
+      - "what is [the] next meal"
+      - "what's on the menu"
+      - "what is on the menu"
+
+actions:
+  - action: tandoor.whats_for
+    data:
+      question: "{{ trigger.slots.question | default('') }}"
+    response_variable: answer
+    continue_on_error: true
+  - set_conversation_response: >-
+      {{ answer.speech if answer is defined and answer.speech is defined
+         else "I could not read Tandoor's meal plan." }}
+
+mode: parallel
