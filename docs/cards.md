@@ -128,7 +128,7 @@ space: Home           # optional: the space's name, when there are several
 ### Cook mode
 
 <p align="center">
-  <img width="640" alt="Cook mode on a tablet: Algerian Couscous, step 2 of 6, in large text, with 20 minutes underlined as a timer to start; two timers running at the top (19:57 for step 2, 6:37 for the rice); Back and Next buttons at the bottom." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_cook.png">
+  <img width="640" alt="Cook mode on a tablet: the recipe's picture and name, Algerian Couscous, step 2 of 6, at the top; step 2 in large text, with 20 minutes underlined as a timer to start; three timers, each with a dial that empties as it runs: 13:22 for step 2 and 2:37 for the rice running, 6:05 for the oven paused; Back and Next buttons at the bottom." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_cook.png">
 </p>
 
 For the kitchen tablet: the recipe over the whole screen, a step at a time, in text you can read from the stove, with
