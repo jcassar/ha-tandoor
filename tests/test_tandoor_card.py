@@ -119,3 +119,11 @@ def test_tandoor_card_file() -> None:
     text = TANDOOR_CARD_FILE.read_text(encoding="utf-8")
     assert 'customElements.define("tandoor-card"' in text and '"tandoor/recipe"' in text and '"tandoor/links"' in text
     assert 'customElements.define("tandoor-cook-view"' in text and 'wakeLock.request("screen")' in text
+    # The recipe view is shared: the meals card opens it over the page.
+    assert 'customElements.define("tandoor-recipe"' in text
+    assert 'customElements.define("tandoor-recipe-dialog"' in text and "window.tandoorOpenRecipe" in text
+    # Cook mode: timer dials, the recipe's thumbnail, the other system's amounts and temperatures.
+    assert 'class="dial"' in text and 'class="thumb"' in text
+    assert "function tcconvert(" in text and "function tctemperatures(" in text
+    meals = (TANDOOR_CARD_FILE.parent / "tandoor-meals-card.js").read_text(encoding="utf-8")
+    assert "window.tandoorOpenRecipe" in meals and "data-recipe=" in meals

@@ -15,6 +15,9 @@
  * their own ingredients and times. "Shopping list" puts its ingredients on Tandoor's shopping list, for the servings
  * shown (tandoor.add_to_shopping_list). A recipe of the list drags onto the meals card (tandoor-meals-card) to plan it.
  *
+ * The recipe view is its own element (tandoor-recipe); the meals card opens it over the page (tandoor-recipe-dialog,
+ * window.tandoorOpenRecipe), so a meal opens the same way.
+ *
  * Cook mode ("Cook", tandoor-cook-view): the recipe over the whole screen, for a kitchen tablet. Get ready (the
  * ingredients to tick off), then a step at a time in large text (Next / Back, swipe, arrow keys), then done. A time
  * written in a step starts a timer with a tap; timers run at the top across steps, and ring and vibrate when done.
@@ -150,6 +153,62 @@ function tcingredient(ing, scale) {
   return { q: [tcamount(amount), unit].filter(Boolean).join(" "), food, note: ing.note };
 }
 
+/** The other system's amount, for cook mode: metric for an imperial unit and the other way round ("≈ 250 g" for
+ * 8.8 oz, "≈ 1 cup" for 240 ml). Teaspoons and tablespoons are the same in both kitchens and stay as they are; a
+ * unit it does not know gives "". */
+const TC_UNITS = {
+  g: ["g", 1], gr: ["g", 1], gram: ["g", 1], gramme: ["g", 1], kg: ["g", 1000], kilogram: ["g", 1000], kilo: ["g", 1000],
+  mg: ["g", 0.001],
+  ml: ["ml", 1], milliliter: ["ml", 1], millilitre: ["ml", 1], cl: ["ml", 10], centiliter: ["ml", 10], dl: ["ml", 100],
+  l: ["ml", 1000], liter: ["ml", 1000], litre: ["ml", 1000],
+  oz: ["oz", 28.3495], ounce: ["oz", 28.3495], lb: ["oz", 453.592], lbs: ["oz", 453.592], pound: ["oz", 453.592],
+  cup: ["cup", 240], c: ["cup", 240], "fl oz": ["cup", 29.5735], floz: ["cup", 29.5735], "fluid ounce": ["cup", 29.5735],
+  pint: ["cup", 473.176], pt: ["cup", 473.176], quart: ["cup", 946.353], qt: ["cup", 946.353], gallon: ["cup", 3785.41], gal: ["cup", 3785.41],
+  cm: ["cm", 1], mm: ["cm", 0.1], inch: ["in", 2.54], in: ["in", 2.54],
+};
+
+function tcround(value) {
+  if (value >= 100) return String(Math.round(value / 5) * 5);
+  if (value >= 10) return String(Math.round(value));
+  return String(Math.round(value * 10) / 10);
+}
+
+function tcconvert(amount, unit) {
+  if (amount == null || !Number.isFinite(amount) || amount <= 0 || !unit) return "";
+  let key = String(unit).toLowerCase().replace(/\./g, "").trim();
+  if (!TC_UNITS[key] && key.endsWith("es") && TC_UNITS[key.slice(0, -2)]) key = key.slice(0, -2);
+  else if (!TC_UNITS[key] && key.endsWith("s") && TC_UNITS[key.slice(0, -1)]) key = key.slice(0, -1);
+  const known = TC_UNITS[key];
+  if (!known) return "";
+  const [kind, factor] = known;
+  const base = amount * factor; // grams, millilitres or centimetres for metric; grams or millilitres for imperial
+  if (kind === "g") {
+    const oz = base / 28.3495;
+    return oz >= 16 ? `${tcround(oz / 16)} lb` : `${tcround(oz)} oz`;
+  }
+  if (kind === "ml") {
+    if (base < 15) return `${tcamount(Math.round((base / 4.929) * 4) / 4) || tcround(base / 4.929)} tsp`;
+    if (base < 60) return `${tcamount(Math.round((base / 14.787) * 2) / 2) || tcround(base / 14.787)} tbsp`;
+    const cups = base / 240;
+    if (cups >= 8) return `${tcround(base / 946.353)} qt`;
+    const quarters = Math.round(cups * 4) / 4;
+    return `${tcamount(quarters) || tcround(cups)} ${quarters > 1 ? "cups" : "cup"}`;
+  }
+  if (kind === "oz") return base >= 1000 ? `${tcround(base / 1000)} kg` : `${tcround(base)} g`;
+  if (kind === "cup") return base >= 1000 ? `${tcround(base / 1000)} l` : `${tcround(base)} ml`;
+  if (kind === "cm") return `${tcround(base / 2.54)} in`;
+  return `${tcround(base)} cm`;
+}
+
+/** Oven temperatures in a step, with the other scale after them: "400 degrees F (205 °C)", "180 °C (355 °F)". */
+function tctemperatures(html) {
+  return html.replace(/(\d{2,3})\s*(?:°|º|degrees?|deg\.?)\s*([FC])\b(?!\s*\()/g, (match, value, scale) => {
+    const n = Number(value);
+    const other = scale === "F" ? `${Math.round(((n - 32) * 5) / 9 / 5) * 5} °C` : `${Math.round(((n * 9) / 5 + 32) / 5) * 5} °F`;
+    return `${match} <span class="alt">(${other})</span>`;
+  });
+}
+
 /** Durations written in a step ("bake 20 minutes", "1 1/2 hours", "10-12 min", "30 seconds"), in seconds, with where
  * they are. A range counts as its shorter end: check first. Bare "h" and "m" are left alone (too many false hits). */
 const TC_DURATION = /(\d+(?:[.,]\d+)?(?:\s+1\/2|\s*½)?)(?:\s*(?:-|–|to)\s*\d+(?:[.,]\d+)?)?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/gi;
@@ -229,6 +288,32 @@ const TC_STYLE = `
   .skel { aspect-ratio: 4 / 3.9; border-radius: 14px; background: linear-gradient(90deg, rgba(127,127,127,.12) 25%, rgba(127,127,127,.22) 37%, rgba(127,127,127,.12) 63%);
     background-size: 400% 100%; animation: shimmer 1.4s ease infinite; }
 
+  @container (max-width: 560px) {
+    header { padding: 12px 10px 12px 14px; gap: 10px; }
+    .pane { padding: 0 12px 14px; }
+    .links .opt { display: none; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+  }
+  @keyframes shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
+`;
+
+const TC_RECIPE_STYLE = `
+  :host { display: block; container-type: inline-size; }
+  .icon { width: 20px; height: 20px; fill: currentColor; flex: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  a { color: inherit; }
+  .round { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; text-decoration: none;
+    color: var(--secondary-text-color); transition: background .15s, color .15s; }
+  .round:hover { background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-color); }
+  .pic { position: relative; overflow: hidden; display: grid; place-items: center;
+    background: linear-gradient(135deg, rgba(var(--rgb-primary-color, 3, 169, 244), .35), rgba(var(--rgb-primary-color, 3, 169, 244), .1));
+    color: var(--primary-color); }
+  .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s; }
+  .pic img.loaded { opacity: 1; }
+  .msg { padding: 26px 12px; text-align: center; color: var(--secondary-text-color); font-size: .9rem; }
+  .msg.err { color: var(--error-color, #db4437); }
+  .skel { border-radius: 16px; aspect-ratio: 16 / 7; background: linear-gradient(90deg, rgba(127,127,127,.12) 25%, rgba(127,127,127,.22) 37%, rgba(127,127,127,.12) 63%);
+    background-size: 400% 100%; animation: shimmer 1.4s ease infinite; }
   /* A recipe */
   .rtop { display: flex; align-items: center; gap: 8px; margin: 0 -6px 10px; }
   .rtop .grow { flex: 1; }
@@ -286,10 +371,6 @@ const TC_STYLE = `
   .toast.err { background: rgba(219, 68, 55, .12); color: var(--error-color, #db4437); }
   @container (max-width: 560px) {
     .cols { grid-template-columns: 1fr; gap: 18px; }
-    header { padding: 12px 10px 12px 14px; gap: 10px; }
-    .pane { padding: 0 12px 14px; }
-    .links .opt { display: none; }
-    .grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
     .hero { aspect-ratio: 16 / 9; }
   }
   @keyframes shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
@@ -304,10 +385,7 @@ class TandoorCard extends HTMLElement {
     this._error = "";
     this._query = "";
     this._shown = TC_LIST;
-    this._recipe = null; // the recipe open: the answer of tandoor/recipe, or {loading: id}
-    this._servings = null;
-    this._done = new Set(); // the ingredients struck out: "step.index"
-    this._toast = null;
+    this._recipe = null; // the ID of the recipe open in the card
     this._pictures = new Map();
   }
 
@@ -378,39 +456,11 @@ class TandoorCard extends HTMLElement {
     this._renderBody();
   }
 
-  async _openRecipe(id) {
-    this._recipe = { loading: id };
-    this._toast = null;
-    this._done = new Set();
+  /** A recipe, opened in the card (tandoor-recipe); "Recipes" comes back to the list. */
+  _openRecipe(id) {
+    this._recipe = id;
     this._renderBody();
     this._scrollTop();
-    try {
-      const recipe = await this._msg("tandoor/recipe", { recipe_id: id });
-      if (this._recipe?.loading !== id) return; // gone back meanwhile
-      this._recipe = recipe;
-      this._servings = recipe.servings || 1;
-    } catch (err) {
-      if (this._recipe?.loading !== id) return;
-      this._recipe = { error: err?.message || String(err) };
-    }
-    this._renderBody();
-  }
-
-  async _toShopping() {
-    const r = this._recipe;
-    this._toast = { busy: true };
-    this._renderBody();
-    try {
-      await this._hass.callService("tandoor", "add_to_shopping_list", {
-        config_entry_id: r.entry_id,
-        recipe_id: r.id,
-        servings: this._servings,
-      });
-      this._toast = { text: `The ingredients for ${this._servings} ${this._servings === 1 ? "serving" : "servings"} are on the shopping list.` };
-    } catch (err) {
-      this._toast = { error: true, text: `Not added: ${err?.message || err}` };
-    }
-    this._renderBody();
   }
 
   /** A picture, loaded once per address and size. */
@@ -528,8 +578,17 @@ class TandoorCard extends HTMLElement {
       return;
     }
     if (this._recipe) {
-      pane.innerHTML = this._recipeHtml();
-      this._pictures_in(pane);
+      let view = pane.querySelector("tandoor-recipe");
+      if (!view || view.recipeId !== this._recipe) {
+        pane.innerHTML = "";
+        view = document.createElement("tandoor-recipe");
+        view.addEventListener("back", () => {
+          this._recipe = null;
+          this._renderBody();
+        });
+        pane.append(view);
+        view.show(this._hass, this._recipe, { space: this._config.space, back: true });
+      }
       return;
     }
     if (!pane.querySelector(".searchbox")) {
@@ -592,13 +651,128 @@ class TandoorCard extends HTMLElement {
     </div>`;
   }
 
+  _click(e) {
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "more") {
+      this._shown += TC_LIST;
+      this._renderList();
+      return;
+    }
+    const tile = e.target.closest(".tile[data-id]");
+    if (tile) this._openRecipe(Number(tile.dataset.id));
+  }
+
+  _dragStart(e) {
+    const tile = e.target.closest?.(".tile[data-id]");
+    const recipe = tile && (this._recipes || []).find((r) => r.id === Number(tile.dataset.id));
+    if (!recipe) return;
+    e.dataTransfer.effectAllowed = "copy";
+    e.dataTransfer.setData(TC_DRAG, JSON.stringify({ id: recipe.id, name: recipe.name, servings: recipe.servings, image: recipe.image }));
+    e.dataTransfer.setData("text/plain", recipe.name);
+    window.dispatchEvent(new CustomEvent("tandoor-recipe-drag", { detail: { active: true } }));
+  }
+}
+
+// ==================================================================== a recipe
+
+/** A recipe in full, to read and cook from: in the Tandoor card (with "Recipes" to go back), and in the dialog the
+ * meals card opens (tandoor-recipe-dialog, with ×). show(hass, id, {space, servings, back}) loads it; it says "back"
+ * or "close" when left. */
+class TandoorRecipe extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this.recipeId = null;
+    this._recipe = null; // the answer of tandoor/recipe, or {loading: id} or {error}
+    this._servings = null;
+    this._done = new Set(); // the ingredients struck out: "step.index"
+    this._toast = null;
+    this._pictures = new Map();
+    this.shadowRoot.addEventListener("click", (e) => this._click(e));
+  }
+
+  show(hass, id, { space, servings, back } = {}) {
+    this._hass = hass;
+    this._space = space;
+    this._wanted = Number(servings) > 0 ? Math.round(Number(servings)) : null;
+    this._back = !!back;
+    this.recipeId = id;
+    this._load(id);
+  }
+
+  _msg(type, extra = {}) {
+    const msg = { type, ...extra };
+    if (this._space) msg.space = this._space;
+    return this._hass.connection.sendMessagePromise(msg);
+  }
+
+  async _load(id) {
+    this._recipe = { loading: id };
+    this._toast = null;
+    this._done = new Set();
+    this._render();
+    try {
+      const recipe = await this._msg("tandoor/recipe", { recipe_id: id });
+      if (this._recipe?.loading !== id) return; // gone back meanwhile
+      this._recipe = recipe;
+      this._servings = this._wanted || recipe.servings || 1;
+    } catch (err) {
+      if (this._recipe?.loading !== id) return;
+      this._recipe = { error: err?.message || String(err) };
+    }
+    this._render();
+  }
+
+  async _toShopping() {
+    const r = this._recipe;
+    this._toast = { busy: true };
+    this._render();
+    try {
+      await this._hass.callService("tandoor", "add_to_shopping_list", {
+        config_entry_id: r.entry_id,
+        recipe_id: r.id,
+        servings: this._servings,
+      });
+      this._toast = { text: `The ingredients for ${this._servings} ${this._servings === 1 ? "serving" : "servings"} are on the shopping list.` };
+    } catch (err) {
+      this._toast = { error: true, text: `Not added: ${err?.message || err}` };
+    }
+    this._render();
+  }
+
+  /** A picture's object URL ("" when it cannot be had), loaded once per address and size. */
+  _pictureUrl(src, size) {
+    const key = `${src}?${size}`;
+    if (!this._pictures.has(key)) {
+      this._pictures.set(key, this._hass.fetchWithAuth(`${src}?size=${size}`)
+        .then(async (resp) => (resp.ok ? URL.createObjectURL(await resp.blob()) : ""))
+        .catch(() => ""));
+    }
+    return this._pictures.get(key);
+  }
+
+  async _picture(img) {
+    const url = await this._pictureUrl(img.dataset.src, img.dataset.size || 480);
+    if (!url) return;
+    img.onload = () => img.classList.add("loaded");
+    img.src = url;
+  }
+
+  _render() {
+    this.shadowRoot.innerHTML = `<style>${TC_RECIPE_STYLE}</style>${this._recipeHtml()}`;
+    this.shadowRoot.querySelectorAll("img[data-src]").forEach((img) => this._picture(img));
+  }
+
   _ingredientText(ing, scale) {
     return tcingredient(ing, scale);
   }
 
   _recipeHtml() {
     const r = this._recipe;
-    const top = `<div class="rtop"><button class="btn flat" data-act="back">${tcicon("back")}Recipes</button><span class="grow"></span>
+    const leave = this._back
+      ? `<button class="btn flat" data-act="back">${tcicon("back")}Recipes</button>`
+      : `<button class="round" data-act="close" title="Close" aria-label="Close">${tcicon("close")}</button>`;
+    const top = `<div class="rtop">${leave}<span class="grow"></span>
       ${r.url ? `<a class="btn flat" href="${tcesc(r.url)}" target="_blank" rel="noreferrer">${tcicon("open")}Tandoor</a>` : ""}</div>`;
     if (r.loading) {
       return `${top}<div class="skel" style="aspect-ratio:16/7"></div><div class="msg">Opening the recipe…</div>`;
@@ -669,19 +843,13 @@ class TandoorCard extends HTMLElement {
 
   _click(e) {
     const act = e.target.closest("[data-act]")?.dataset.act;
-    if (act === "back") {
-      this._recipe = null;
-      this._renderBody();
-      return;
-    }
-    if (act === "more") {
-      this._shown += TC_LIST;
-      this._renderList();
+    if (act === "back" || act === "close") {
+      this.dispatchEvent(new CustomEvent(act));
       return;
     }
     if (act === "less" || act === "more-servings") {
       this._servings = Math.max(1, Math.min(100, (this._servings || 1) + (act === "less" ? -1 : 1)));
-      this._renderBody();
+      this._render();
       return;
     }
     if (act === "cook") {
@@ -698,10 +866,7 @@ class TandoorCard extends HTMLElement {
       if (this._done.has(key)) this._done.delete(key);
       else this._done.add(key);
       ing.classList.toggle("done", this._done.has(key));
-      return;
     }
-    const tile = e.target.closest(".tile[data-id]");
-    if (tile) this._openRecipe(Number(tile.dataset.id));
   }
 
   /** Cook mode: the recipe, a step at a time, over the whole screen (tandoor-cook-view, on the page itself so that no
@@ -709,19 +874,73 @@ class TandoorCard extends HTMLElement {
   _cook() {
     if (!this._recipe?.steps) return;
     const view = document.createElement("tandoor-cook-view");
-    view.open(this._recipe, this._servings || this._recipe.servings || 1, this._done);
-    view.addEventListener("closed", () => this._renderBody());
+    const thumb = this._recipe.image ? this._pictureUrl(this._recipe.image, 160) : Promise.resolve("");
+    view.open(this._recipe, this._servings || this._recipe.servings || 1, this._done, thumb);
+    view.addEventListener("closed", () => this._render());
   }
 
-  _dragStart(e) {
-    const tile = e.target.closest?.(".tile[data-id]");
-    const recipe = tile && (this._recipes || []).find((r) => r.id === Number(tile.dataset.id));
-    if (!recipe) return;
-    e.dataTransfer.effectAllowed = "copy";
-    e.dataTransfer.setData(TC_DRAG, JSON.stringify({ id: recipe.id, name: recipe.name, servings: recipe.servings, image: recipe.image }));
-    e.dataTransfer.setData("text/plain", recipe.name);
-    window.dispatchEvent(new CustomEvent("tandoor-recipe-drag", { detail: { active: true } }));
+}
+
+const TC_DIALOG_STYLE = `
+  :host { position: fixed; inset: 0; z-index: 9000; display: block; }
+  .back { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: flex; justify-content: center; align-items: flex-start;
+    overflow: auto; padding: max(24px, 4vh) 16px; animation: fade .15s ease; }
+  .sheet { width: 100%; max-width: 920px; box-sizing: border-box; padding: 18px 22px 24px; border-radius: 20px;
+    background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--primary-text-color);
+    box-shadow: 0 16px 50px rgba(0,0,0,.35); animation: rise .2s ease; font-family: var(--ha-font-family-body, Roboto, Noto, sans-serif); }
+  @media (max-width: 600px) { .back { padding: 0; } .sheet { border-radius: 0; min-height: 100%; padding: 12px 14px 20px; } }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes rise { from { transform: translateY(16px); } }
+`;
+
+/** A recipe over the page, from the meals card: the same view as in the Tandoor card. Closed by ×, Escape, or a tap
+ * beside it. */
+class TandoorRecipeDialog extends HTMLElement {
+  static open(hass, id, options = {}) {
+    document.querySelector("tandoor-recipe-dialog")?.remove();
+    const dialog = document.createElement("tandoor-recipe-dialog");
+    document.body.append(dialog);
+    dialog._open(hass, id, options);
+    return dialog;
   }
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._onKey = (e) => {
+      if (e.key === "Escape" && !document.querySelector("tandoor-cook-view")) this.close();
+    };
+  }
+
+  _open(hass, id, options) {
+    this.shadowRoot.innerHTML = `<style>${TC_DIALOG_STYLE}</style>
+      <div class="back"><div class="sheet" role="dialog" aria-modal="true"><tandoor-recipe></tandoor-recipe></div></div>`;
+    const back = this.shadowRoot.querySelector(".back");
+    back.addEventListener("click", (e) => {
+      if (e.target === back) this.close();
+    });
+    const view = this.shadowRoot.querySelector("tandoor-recipe");
+    view.addEventListener("close", () => this.close());
+    view.show(hass, id, { ...options, back: false });
+  }
+
+  connectedCallback() {
+    window.addEventListener("keydown", this._onKey);
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener("keydown", this._onKey);
+  }
+
+  close() {
+    this.remove();
+  }
+}
+
+if (!customElements.get("tandoor-recipe")) customElements.define("tandoor-recipe", TandoorRecipe);
+if (!customElements.get("tandoor-recipe-dialog")) {
+  customElements.define("tandoor-recipe-dialog", TandoorRecipeDialog);
+  window.tandoorOpenRecipe = (hass, id, options) => TandoorRecipeDialog.open(hass, id, options);
 }
 
 // ==================================================================== cook mode
@@ -737,6 +956,10 @@ const TC_COOK_STYLE = `
   .top { display: flex; align-items: center; gap: 12px; padding: 12px 16px 10px; flex: none;
     padding-top: max(12px, env(safe-area-inset-top)); }
   .top .t { flex: 1; min-width: 0; }
+  .thumb { width: 48px; height: 48px; border-radius: 12px; overflow: hidden; flex: none; display: grid; place-items: center;
+    position: relative; color: var(--primary-color); box-shadow: 0 2px 8px rgba(0,0,0,.18);
+    background: linear-gradient(135deg, rgba(var(--rgb-primary-color, 3, 169, 244), .35), rgba(var(--rgb-primary-color, 3, 169, 244), .1)); }
+  .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: fade-in .4s ease; }
   .top .name { font-size: 1.05rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .top .where { font-size: .85rem; color: var(--secondary-text-color); }
   .tool { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--secondary-text-color);
@@ -752,7 +975,24 @@ const TC_COOK_STYLE = `
     background: var(--card-background-color, #fff); box-shadow: 0 2px 10px rgba(0,0,0,.12); font-weight: 600; }
   .tmr .left { font-variant-numeric: tabular-nums; font-size: 1.15rem; min-width: 56px; }
   .tmr .lbl { font-size: .8rem; font-weight: 500; color: var(--secondary-text-color); max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tmr .icon { width: 20px; height: 20px; }
+  .dial { position: relative; width: 36px; height: 36px; flex: none; display: grid; place-items: center; margin-left: -8px; }
+  .dial svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .dial circle { fill: none; stroke-width: 3.5; }
+  .dial .track { stroke: rgba(127,127,127,.22); }
+  .dial .arc { stroke: var(--primary-color); stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset .25s linear; }
+  .dial .icon { width: 16px; height: 16px; }
+  .dial .hand { position: absolute; left: 50%; top: 50%; width: 2px; height: 13px; margin-left: -1px; border-radius: 1px;
+    background: var(--primary-color); transform-origin: 50% 0; transform: rotate(180deg); animation: sweep 4s linear infinite; opacity: .55; }
+  .dial .hand + .icon { display: none; }
+  .tmr.paused .hand { animation-play-state: paused; }
+  .tmr.paused .arc { stroke: var(--secondary-text-color); }
+  .tmr.soon { animation: beat 1s ease infinite; }
+  .tmr.soon .arc, .tmr.soon .hand { stroke: var(--warning-color, #ffa600); background: var(--warning-color, #ffa600); }
+  .tmr.done .dial .track { stroke: rgba(255,255,255,.3); }
+  .tmr.done .dial .arc { stroke: #fff; }
+  .tmr.done .dial .hand { display: none; }
+  .tmr.done .dial .hand + .icon { display: block; animation: shake .5s ease infinite; }
+  .tmr { animation: pop .3s ease; }
   .tmr button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--secondary-text-color); }
   .tmr button:hover { background: rgba(127,127,127,.14); }
   .tmr.paused .left { opacity: .5; }
@@ -784,7 +1024,9 @@ const TC_COOK_STYLE = `
   .ings li .box { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--secondary-text-color); flex: none; display: grid;
     place-items: center; color: transparent; box-sizing: border-box; }
   .ings li .box .icon { width: 20px; height: 20px; }
-  .ings li .q { font-weight: 700; color: var(--primary-color); min-width: 4.5em; }
+  .ings li .q { font-weight: 700; color: var(--primary-color); min-width: 4.5em; display: flex; flex-direction: column; line-height: 1.2; }
+  .alt { font-weight: 400; font-size: .72em; color: var(--secondary-text-color); white-space: nowrap; }
+  .text .alt { font-size: .7em; }
   .ings li .n { color: var(--secondary-text-color); font-size: .8em; }
   .ings li.done { opacity: .5; }
   .ings li.done .box { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
@@ -820,6 +1062,11 @@ const TC_COOK_STYLE = `
   @keyframes from-right { from { transform: translateX(40px); opacity: 0; } }
   @keyframes from-left { from { transform: translateX(-40px); opacity: 0; } }
   @keyframes ring { 50% { transform: scale(1.06); } }
+  @keyframes sweep { to { transform: rotate(540deg); } }
+  @keyframes beat { 50% { transform: scale(1.04); } }
+  @keyframes shake { 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+  @keyframes fade-in { from { opacity: 0; } }
 `;
 
 const TC_SIZES = [0.7, 0.85, 1, 1.2, 1.45, 1.75]; // cook mode's text sizes, times the screen's own (the third by default)
@@ -838,8 +1085,13 @@ class TandoorCookView extends HTMLElement {
   }
 
   /** Opens cook mode for a recipe (the answer of tandoor/recipe) for some servings; done: the ingredients struck out. */
-  open(recipe, servings, done) {
+  open(recipe, servings, done, thumb) {
     this._recipe = recipe;
+    this._thumb = "";
+    Promise.resolve(thumb).then((url) => {
+      this._thumb = url || "";
+      this._renderTop();
+    });
     this._scale = servings / (recipe.servings || 1);
     this._servings = servings;
     this._done = done || new Set();
@@ -940,6 +1192,7 @@ class TandoorCookView extends HTMLElement {
       ? `<span class="tool awake" title="The screen stays on while cooking">${tcicon("screen")}</span>`
       : `<span class="tool" title="This browser cannot keep the screen on here (it needs Home Assistant over HTTPS, or the Companion app's Keep screen on)">${tcicon("screen")}</span>`;
     top.innerHTML = `
+      <span class="thumb">${tcicon("dish")}${this._thumb ? `<img src="${this._thumb}" alt="">` : ""}</span>
       <div class="t"><div class="name">${tcesc(this._recipe.name)}</div><div class="where">${where} · ${this._servings} ${this._servings === 1 ? "serving" : "servings"}</div></div>
       ${awake}
       <button class="tool" data-act="smaller" title="Smaller text" aria-label="Smaller text">${tcicon("smaller")}</button>
@@ -979,8 +1232,9 @@ class TandoorCookView extends HTMLElement {
           .map(({ ing, key }) => {
             if (ing.header) return `<li class="head">${tcesc(ing.food || ing.note || ing.text)}</li>`;
             const t = tcingredient(ing, this._scale);
+            const alt = tcconvert(ing.amount != null ? ing.amount * this._scale : null, ing.unit);
             return `<li data-ing="${key}" class="${this._done.has(key) ? "done" : ""}"><span class="box">${tcicon("check")}</span>
-              ${t.q ? `<span class="q">${tcesc(t.q)}</span>` : ""}<span class="f">${tcesc(t.food)}${t.note ? ` <span class="n">${tcesc(t.note)}</span>` : ""}</span></li>`;
+              ${t.q ? `<span class="q">${tcesc(t.q)}${alt ? `<span class="alt">≈ ${tcesc(alt)}</span>` : ""}</span>` : ""}<span class="f">${tcesc(t.food)}${t.note ? ` <span class="n">${tcesc(t.note)}</span>` : ""}</span></li>`;
           })
           .join("")}</ul>`
       : "";
@@ -992,11 +1246,12 @@ class TandoorCookView extends HTMLElement {
     const n = this._page;
     const own = step.ingredients.filter((i) => !i.header).map((i) => {
       const t = tcingredient(i, this._scale);
-      return `<span>${t.q ? `<b>${tcesc(t.q)}</b> ` : ""}${tcesc(t.food)}</span>`;
+      const alt = tcconvert(i.amount != null ? i.amount * this._scale : null, i.unit);
+      return `<span>${t.q ? `<b>${tcesc(t.q)}</b>${alt ? ` <span class="alt">(≈ ${tcesc(alt)})</span>` : ""} ` : ""}${tcesc(t.food)}</span>`;
     });
     const label = (seconds) => `Step ${n} · ${tcminutes(Math.round(seconds / 60)) || `${seconds} s`}`;
     // The durations in the text become timers to start with a tap: only in the text, never inside a tag.
-    const html = tcmarkdown(tcunnumber(step.instruction))
+    const html = tctemperatures(tcmarkdown(tcunnumber(step.instruction)))
       .split(/(<[^>]+>)/)
       .map((part) =>
         part.startsWith("<")
@@ -1034,6 +1289,11 @@ class TandoorCookView extends HTMLElement {
     return t.end ? (t.end - Date.now()) / 1000 : t.left;
   }
 
+  /** How much of a timer is spent, 0 to 100: the ring empties as it runs. */
+  _spent(t) {
+    return t.done ? 100 : Math.min(100, Math.max(0, 100 * (1 - this._left(t) / t.total)));
+  }
+
   _tickTimers() {
     let ring = false;
     for (const t of this._timers) {
@@ -1050,8 +1310,11 @@ class TandoorCookView extends HTMLElement {
     const box = this.shadowRoot.querySelector(".timers");
     if (!box) return;
     for (const t of this._timers) {
-      const el = box.querySelector(`[data-id="${t.id}"] .left`);
-      if (el) el.textContent = t.done ? "Done!" : tcclock(this._left(t));
+      const pill = box.querySelector(`[data-id="${t.id}"]`);
+      if (!pill) continue;
+      pill.querySelector(".left").textContent = t.done ? "Done!" : tcclock(this._left(t));
+      pill.querySelector(".arc").style.strokeDashoffset = String(this._spent(t));
+      pill.classList.toggle("soon", !t.done && !!t.end && this._left(t) <= 10);
     }
     if (this._timers.some((t) => t.done && !box.querySelector(`[data-id="${t.id}"].done`))) this._renderTimers();
   }
@@ -1061,7 +1324,9 @@ class TandoorCookView extends HTMLElement {
     if (!box) return;
     box.innerHTML = this._timers
       .map((t) => `<div class="tmr ${t.done ? "done" : t.end ? "" : "paused"}" data-id="${t.id}" ${t.done ? `data-act="stop" title="Stop"` : ""}>
-        ${tcicon("timer")}<span class="left">${t.done ? "Done!" : tcclock(this._left(t))}</span><span class="lbl">${tcesc(t.label)}</span>
+        <span class="dial"><svg viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="17"/>
+          <circle class="arc" cx="20" cy="20" r="17" pathLength="100" style="stroke-dashoffset:${this._spent(t)}"/></svg>
+          <span class="hand"></span>${tcicon("timer")}</span><span class="left">${t.done ? "Done!" : tcclock(this._left(t))}</span><span class="lbl">${tcesc(t.label)}</span>
         ${t.done ? `<button data-act="stop" aria-label="Stop">${tcicon("close")}</button>` : `
         <button data-act="pause" aria-label="${t.end ? "Pause" : "Resume"}">${tcicon(t.end ? "pause" : "play")}</button>
         <button data-act="stop" aria-label="Cancel">${tcicon("close")}</button>`}

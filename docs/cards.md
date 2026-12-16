@@ -15,7 +15,10 @@ For the dashboard itself, the Tandoor icon is there for the sidebar: Settings �
 
 What is planned today, with the recipes' pictures: each meal with its meal type and time, the recipe's name,
 description, times and servings, and the meal's note. Today's next meal is marked **NEXT**, and the meals already
-past are dimmed. A tap on a meal opens its recipe in Tandoor.
+past are dimmed. A tap on a meal opens its recipe the way the [Tandoor card](#tandoor) shows it, over the page and
+for the meal's servings: the servings to change, **Cook**, **Shopping list**, and a link to Tandoor. × , Escape or a
+tap beside it closes it. (It needs the Tandoor card's script, which the integration loads with the others; without
+it, the meal opens in Tandoor.)
 
 Any other day is a tap away: the strip of days (a dot marks the days with meals), the arrows, and **Today** to come
 back. A meal planned over several days shows on each of them, with "until" or "since". A day with nothing planned
@@ -114,16 +117,20 @@ space: Home           # optional: the space's name, when there are several
   <img width="640" alt="Cook mode on a tablet: Algerian Couscous, step 2 of 6, in large text, with 20 minutes underlined as a timer to start; two timers running at the top (19:57 for step 2, 6:37 for the rice); Back and Next buttons at the bottom." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_cook.png">
 </p>
 
-For the kitchen tablet: the recipe over the whole screen, a step at a time, in text you can read from the stove.
+For the kitchen tablet: the recipe over the whole screen, a step at a time, in text you can read from the stove, with
+the recipe's picture at the top.
 
 - **Get ready** first: the times, the servings, and the ingredients for those servings, to tick off as you take
   them out (the same ones are struck out back in the card).
+- **Both systems**: an amount in grams, millilitres, ounces, pounds, cups, pints… has the other system's after it
+  ("¼ cup ≈ 60 ml", "500 g ≈ 1.1 lb"), and an oven temperature in a step its other scale ("400 degrees F (205 °C)").
+  Teaspoons and tablespoons stay as they are.
 - Then **one step at a time**: its own ingredients, then its text. **Next** and **Back**, a swipe, or the arrow
   keys and the space bar move from step to step; the bar at the top shows how far along you are.
 - **Timers**: a time written in a step ("simmer for 20 minutes", "bake 25-30 min", "1 1/2 hours") is underlined:
   tap it to start a timer (a range starts its shorter end, to check first). A step with a time of its own in Tandoor
   has a **Start a timer** button. Several timers can run at once; they stay at the top from step to step, pause and
-  cancel there, and when one is done it turns red, beeps and vibrates until you tap it, for up to two minutes.
+  cancel there. Each has a dial that empties as the time runs out; it beats in the last ten seconds, and when one is done it turns red, beeps and vibrates until you tap it, for up to two minutes.
 - **A↑ A↓** make the text bigger or smaller; the device remembers.
 - **The screen stays on** while cooking, where the browser allows it: the phone icon at the top is blue when it does.
   Browsers allow it only over HTTPS: through Home Assistant Cloud or your own HTTPS address, not

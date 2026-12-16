@@ -7,7 +7,8 @@
  *
  * The header says which day is shown; the strip of days below it, the arrows and Today move from day to day (a dot
  * marks the days with meals). Each meal shows its recipe's picture, its meal type and time, the recipe's name,
- * description, times and servings, and the meal's note; a meal over several days shows on each of them. Today, the
+ * description, times and servings, and the meal's note; a meal over several days shows on each of them. A tap on a
+ * meal opens its recipe as the Tandoor card shows it (tandoor-recipe-dialog): servings, Cook, Shopping list. Today, the
  * next meal is marked, and the meals already past are dimmed.
  *
  * Planning: drag a recipe from the recipe card (tandoor-recipes-card) onto a day of the strip, or onto the day shown;
@@ -131,7 +132,9 @@ const MEALS_STYLE = `
   .meal { border-radius: 16px; overflow: hidden; background: var(--secondary-background-color, rgba(127,127,127,.08));
     display: flex; flex-direction: column; position: relative; transition: transform .15s, box-shadow .15s, opacity .2s;
     text-decoration: none; color: inherit; }
-  a.meal:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.16); }
+  .meal.link { cursor: pointer; }
+  .meal.link:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+  .meal.link:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,.16); }
   .meal.past { opacity: .62; }
   .meal.next { box-shadow: 0 0 0 2.5px var(--primary-color), 0 6px 18px rgba(var(--rgb-primary-color, 3, 169, 244), .3); }
   .pic { aspect-ratio: 16 / 10; position: relative; overflow: hidden; display: grid; place-items: center;
@@ -140,7 +143,7 @@ const MEALS_STYLE = `
   .pic > .icon { width: 44px; height: 44px; opacity: .6; }
   .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .4s, transform .4s; }
   .pic img.loaded { opacity: 1; }
-  a.meal:hover .pic img { transform: scale(1.03); }
+  .meal.link:hover .pic img { transform: scale(1.03); }
   .pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 38%); pointer-events: none; }
   .tag { position: absolute; z-index: 1; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px;
     padding: 4px 10px; border-radius: 14px; background: rgba(0,0,0,.5); color: #fff; font-size: .78rem; font-weight: 600;
@@ -467,10 +470,12 @@ class TandoorMealsCard extends HTMLElement {
     const until = m.to_date && m.to_date > day ? `<span>${micon("calendar")}until ${short(m.to_date)}</span>`
       : m.date < day ? `<span>${micon("calendar")}since ${short(m.date)}</span>` : "";
     const tag = `<span class="tag">${mesc(m.meal_type || "Meal")}${m.time ? `<span class="t">· ${mesc(this._time(m.time))}</span>` : ""}</span>`;
-    const tagName = m.url ? "a" : "div";
-    const href = m.url ? ` href="${mesc(m.url)}" target="_blank" rel="noopener" title="Open ${mesc(m.recipe || m.name)} in Tandoor"` : "";
+    // A meal with a recipe opens it, the same view as in the Tandoor card (tandoor-recipe-dialog), for its servings.
+    const open = m.recipe_id
+      ? ` role="button" tabindex="0" data-recipe="${mesc(m.recipe_id)}" data-servings="${mesc(m.servings || "")}" title="Open ${mesc(m.recipe || m.name)}"`
+      : "";
     return `
-      <${tagName} class="meal${state ? ` ${state}` : ""}"${href}>
+      <div class="meal${m.recipe_id ? " link" : ""}${state ? ` ${state}` : ""}"${open}>
         <div class="pic">${micon("dish")}${m.image ? `<img data-src="${mesc(m.image)}" alt="">` : ""}${tag}${state === "next" ? `<span class="flag">NEXT</span>` : ""}</div>
         <div class="body">
           <div class="name">${mesc(m.name)}</div>
@@ -479,7 +484,7 @@ class TandoorMealsCard extends HTMLElement {
             m.servings ? `<span>${micon("people")}${mesc(Number(m.servings))}</span>` : ""}${until}${chips}</div>` : ""}
           ${m.note ? `<div class="note">${micon("note")}<span>${mesc(m.note)}</span></div>` : ""}
         </div>
-      </${tagName}>`;
+      </div>`;
   }
 
   _bodyHtml(day) {
@@ -530,7 +535,14 @@ class TandoorMealsCard extends HTMLElement {
         </ha-card>`;
       root.addEventListener("click", (e) => this._click(e));
       root.addEventListener("input", (e) => this._input(e));
-      root.addEventListener("keydown", (e) => { if (e.key === "Escape" && this._sheet) this._close(); });
+      root.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && this._sheet) this._close();
+        const meal = e.target.closest?.(".meal[data-recipe]");
+        if (meal && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          this._openRecipe(meal);
+        }
+      });
       root.addEventListener("dragover", (e) => this._dragOver(e));
       root.addEventListener("dragleave", (e) => this._dragLeave(e));
       root.addEventListener("drop", (e) => this._drop(e));
@@ -814,10 +826,24 @@ class TandoorMealsCard extends HTMLElement {
     if (key === "query") this._renderSheet();
   }
 
+  /** A meal's recipe, in the Tandoor card's recipe view (tandoor-card.js gives it), for the meal's servings; in
+   * Tandoor when that view is not there. */
+  _openRecipe(meal) {
+    const id = Number(meal.dataset.recipe);
+    if (window.tandoorOpenRecipe) {
+      window.tandoorOpenRecipe(this._hass, id, { space: this._config.space, servings: Number(meal.dataset.servings) || null });
+      return;
+    }
+    const m = (this._meals || []).find((x) => x.recipe_id === id);
+    if (m?.url) window.open(m.url, "_blank", "noopener");
+  }
+
   _click(e) {
     if (this._sheet) return void this._sheetClick(e);
     const dayBtn = e.target.closest("[data-day]");
     if (dayBtn) return void this._go(dayBtn.dataset.day);
+    const meal = e.target.closest(".meal[data-recipe]");
+    if (meal) return void this._openRecipe(meal);
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "add") return void this._openPick();
     if (act === "feed") return void this._openFeed();
