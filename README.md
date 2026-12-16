@@ -18,6 +18,15 @@ Talks straight to your own Tandoor. No cloud, no YAML.
 [![Home Assistant 2026.2 or newer](https://img.shields.io/badge/Home%20Assistant-2026.2%2B-41bdf5.svg)](https://github.com/jcassar/ha-tandoor/blob/main/docs/installation.md)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](https://github.com/jcassar/ha-tandoor/blob/main/LICENSE)
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_card_dark.png">
+    <img width="640" alt="The Recipes to Joomla card in a Home Assistant dashboard: a search box, filters by status (All, Not on Joomla, Changed, On Joomla), and the recipes with their picture, description, times, servings and keywords, three of them ticked, above the Publish now switch and the Push 3 to Joomla button." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_card.png">
+  </picture>
+</p>
+<p align="center"><sub>The recipe card: tick your recipes, push them to your Joomla site. Each one says whether it is
+already there, and whether it changed in Tandoor since.</sub></p>
+
 ## Sound familiar?
 
 - It's 5 pm and nobody remembers what the meal plan said.
@@ -45,9 +54,16 @@ has is not added twice.
 
 **📰 Your recipes on your Joomla site.** With the [Joomla integration](https://github.com/jcassar/ha-joomla), one
 script turns a Tandoor recipe into an article: picture, ingredients, numbered directions, and a link back to
-Tandoor. A dashboard card lists your recipes, with their pictures, to tick and push several at once. And the
+Tandoor. The dashboard card above lists your recipes, with their pictures, to tick and push several at once; push
+one again and its article is updated, not copied. A ready-made carousel layout shows them on the site. And the
 other way: an article with Ingredients and Directions headings into Tandoor.
 [Tandoor and Joomla](https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md)
+
+<p align="center">
+  <img width="640" alt="The Recipes page of a Joomla site: a carousel slide with the picture of Poulet à la crème, its title and description, and the dots of the other recipes." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_carousel.jpg">
+</p>
+<p align="center"><sub>The same recipes on the Joomla site, in the carousel layout of the
+<a href="https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md">Joomla guide</a>.</sub></p>
 
 **🧑‍🍳 Plan and shop from automations.** Put a recipe on the meal plan, its ingredients on the shopping list, or
 find recipes by name, all from automations, scripts and the voice assistant.
