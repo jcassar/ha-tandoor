@@ -69,19 +69,21 @@ const TC_LIST = 12; // recipes shown at first, then this many more each time
  * English one; the AI task translates from it. */
 const TC_WORDS = {
   en: "the and of to with in for is until into then add cook minutes stir over from your about each".split(" "),
-  fr: "le la les et des du avec pour dans une est jusqu puis ajouter cuire faire sur pendant au aux votre".split(" "),
-  es: "el los las y del con para en una hasta luego añadir cocinar sobre durante al minutos agregar".split(" "),
+  fr: "le la les et des du avec pour dans une est jusqu puis ajouter cuire faire sur pendant au aux votre faites ajoutez versez laissez mettez chaque cette feu poivre sel".split(" "),
+  es: "el los las y del con para una hasta luego anadir cocinar sobre durante minutos agregar fuego sal pimienta".split(" "),
   it: "il lo gli e di della con per una fino poi aggiungere cuocere sul durante al minuti nel".split(" "),
-  de: "der die das und mit für ein eine bis dann zugeben kochen auf während minuten den dem im".split(" "),
-  pt: "o os as e do da com para em uma até depois adicionar cozinhar sobre durante ao minutos no".split(" "),
-  nl: "de het en van met voor een tot dan toevoegen koken op tijdens minuten in je".split(" "),
+  de: "der die das und mit fur ein eine bis dann zugeben kochen auf wahrend minuten den dem im".split(" "),
+  pt: "o os as e do da com para em uma ate depois adicionar cozinhar sobre durante ao minutos no".split(" "),
+  nl: "het een van met voor tot dan toevoegen koken op tijdens je zijn wordt deze ook".split(" "),
 };
 
 function tclang(text) {
   const words = tcfold(text).split(/[^a-z]+/).filter(Boolean);
   if (words.length < 12) return "";
-  const scores = Object.entries(TC_WORDS)
-    .map(([lang, list]) => [lang, words.filter((w) => list.includes(w)).length])
+  // A word of several languages ("in", "minuten") tells nothing: only a language's own words count.
+  const own = (lang, w) => TC_WORDS[lang].includes(w) && !Object.keys(TC_WORDS).some((l) => l !== lang && TC_WORDS[l].includes(w));
+  const scores = Object.keys(TC_WORDS)
+    .map((lang) => [lang, words.filter((w) => own(lang, w)).length])
     .sort((a, b) => b[1] - a[1]);
   const [[best, top], [, next]] = scores;
   return top >= 4 && top >= next * 1.5 ? best : "";
