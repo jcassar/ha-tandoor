@@ -187,6 +187,8 @@ async def test_intent(
     )
     assert response.speech["plain"]["speech"] == "Tomorrow's dinner is Tacos, at 6:30 PM."
     assert response.speech_slots["meals"][0]["name"] == "Tacos"
+    if not any(a.id == llm.LLM_API_ASSIST for a in llm.async_get_apis(hass)):
+        llm.async_register_api(hass, llm.AssistAPI(hass))  # registered by another component on newer Home Assistant
     api = await llm.async_get_api(hass, llm.LLM_API_ASSIST, llm.LLMContext("test", None, None, None, None))
     tool = next(t for t in api.tools if t.name == "TandoorWhatsFor")
     assert "what's for dinner" in tool.description
