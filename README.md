@@ -55,7 +55,7 @@ dashboard to paste in.
 
 **🗓️ The meal plan as a calendar, on your phone too.** Every planned meal in Home Assistant's calendar, at its
 meal's time (Dinner at 18:30) or all day, any month. Subscribe from your phone or Google Calendar, and the meal plan
-stays in sync there, through Home Assistant Cloud away from home.
+stays in sync there, away from home too (through your own address or Home Assistant Cloud).
 
 **🗣️ "What's for dinner?"** Ask your voice assistant (an AI one finds the answer by itself), or Alexa: "Tonight's
 dinner is Lasagna, at 6 PM." Meals announced on your speakers before their time, and a reminder on your phone when

@@ -6,6 +6,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 from datetime import timedelta
 
 from aiohttp import ClientError
@@ -194,3 +196,17 @@ def test_ics_text_and_folding() -> None:
     assert not any(line.startswith("URL:") for line in lines)
     assert _fold("short") == "short"
 
+
+
+async def test_feed_address_own_before_cloud(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, hass_ws_client
+) -> None:
+    """From outside: Home Assistant Cloud's address only while no external URL is set; the one set comes first."""
+    path = feed_path(setup_integration)
+    ws = await hass_ws_client(hass)
+    with patch("homeassistant.helpers.network._get_cloud_url", return_value="https://abc.ui.nabu.casa"):
+        await ws.send_json({"id": 1, "type": "tandoor/calendar_feed"})
+        assert (await ws.receive_json())["result"]["external"] == f"https://abc.ui.nabu.casa{path}"
+        await async_process_ha_core_config(hass, {"external_url": "https://ha.example.com"})
+        await ws.send_json({"id": 2, "type": "tandoor/calendar_feed"})
+        assert (await ws.receive_json())["result"]["external"] == f"https://ha.example.com{path}"

@@ -47,13 +47,14 @@ def feed_path(entry: TandoorConfigEntry) -> str | None:
 
 
 def feed_urls(hass: HomeAssistant, entry: TandoorConfigEntry) -> dict[str, str | None]:
-    """The feed's full addresses: from outside (Home Assistant Cloud, or the external URL) and at home."""
+    """The feed's full addresses: from outside and at home. From outside: the external URL set in Home Assistant
+    (Settings → System → Network), else Home Assistant Cloud's address; the owner's own address comes first."""
     path = feed_path(entry)
     out: dict[str, str | None] = {"external": None, "internal": None}
     if path is None:
         return out
     for key, kwargs in (
-        ("external", {"allow_internal": False, "prefer_cloud": True}),
+        ("external", {"allow_internal": False, "prefer_external": True}),
         ("internal", {"allow_external": False, "allow_cloud": False}),
     ):
         try:

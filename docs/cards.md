@@ -56,7 +56,8 @@ The feed covers 30 days back and 90 ahead. Calendar apps check it on their own s
 iPhone (Settings → Calendar → Accounts → Fetch), every few hours with Google Calendar.
 
 The address is secret, and works without signing in, as calendar apps cannot sign in to Home Assistant: keep it to
-yourself. It goes through Home Assistant Cloud when you have it, so it works away from home; without an address
+yourself. It uses Home Assistant's address from outside, so it works away from home: the external URL set in
+Settings → System → Network when there is one (your own domain), otherwise Home Assistant Cloud's; without an address
 outside, it works only at home. If it gets out, make a new one: **Configure** → **New calendar feed address**. The
 old one stops working, and you subscribe again with the new one.
 
