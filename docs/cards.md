@@ -76,6 +76,104 @@ The card reads three weeks of the meal plan at a time (one back, two ahead), wit
 list, and again every 10 minutes and on the reload button. It needs nothing else: no entity, no helper. Planning
 needs a Home Assistant user allowed to call actions (an administrator, or a user without the read-only limit).
 
+## Tandoor
+
+<p align="center">
+  <img width="640" alt="The Tandoor card with Air Fryer Chicken Quarters open: its picture, times, keywords, a servings stepper at 2 and a Shopping list button, then the ingredients beside the numbered steps." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_tandoor.jpg">
+</p>
+
+Tandoor itself, in a dashboard. Folded, it is a bar: the space and how many recipes it has, and shortcuts to
+Tandoor's **meal plan**, **shopping list**, **recipe import** and **search** (on a phone, the first two). A tap on
+the bar unfolds it, and the card remembers, on that device, whether you left it open.
+
+Unfolded, it searches your recipes by name, keyword or description, accents and case set aside; with nothing
+typed, it shows the ones most recently added. A tap on a recipe opens it right in the card:
+
+- its picture, preparation and waiting times, rating, keywords, and a link to the page it was imported from;
+- the **servings**: − and + scale every amount (500 g for 6 becomes 250 g for 3), in kitchen fractions (1½, ⅓);
+- the **ingredients**: tap one to strike it out once it is in the bowl;
+- the **steps**, numbered, with their times, and their own ingredients beside them when a recipe spreads its
+  ingredients over several steps;
+- **Shopping list** puts its ingredients on Tandoor's shopping list, for the servings shown;
+- **Tandoor** opens the recipe in Tandoor, to edit it.
+
+A recipe of the list drags onto the meals card, like one from the Recipes to Joomla card, to plan it.
+
+```yaml
+type: custom:tandoor-card
+title: Tandoor        # optional
+folded: true          # optional: false to start unfolded
+space: Home           # optional: the space's name, when there are several
+```
+
+## A ready-made Recipes dashboard
+
+All of it on one page, the way it is meant to be used: today's meals on top, then Tandoor, the shopping list beside
+the coming week, and the Joomla card. Settings → Dashboards → **Add dashboard** → **New dashboard from scratch**,
+name it Recipes with the icon `tandoor:logo`, open it, then ⋮ → **Edit dashboard** → ⋮ → **Raw configuration
+editor**, and paste:
+
+```yaml
+title: Recipes
+views:
+  - title: Recipes
+    path: recipes
+    icon: tandoor:logo
+    type: sections
+    max_columns: 4
+    header:
+      card:
+        type: markdown
+        text_only: true
+        content: >-
+          <center><img src="/tandoor/logo.png" width="72" /><h1>Recipes</h1>
+          {% set h = now().hour %}{{ 'Good morning' if h < 12 else 'Good afternoon' if h < 18 else 'Good evening' }}
+          👋 — {{ now().strftime('%A, %B %-d') }}
+
+          *What's cooking today? Drag a recipe onto a day to plan it.* 🍽️</center>
+    sections:
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:tandoor-meals-card
+            grid_options:
+              columns: full
+          - type: custom:tandoor-card
+            grid_options:
+              columns: full
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Shopping
+            icon: mdi:cart
+          - type: todo-list
+            entity: todo.tandoor_home_shopping_list
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: This week
+            icon: mdi:calendar-week
+          - type: calendar
+            initial_view: listWeek
+            entities:
+              - calendar.tandoor_home_meal_plan
+      # With the Joomla integration and the script of the Joomla guide; leave this section out otherwise.
+      - type: grid
+        column_span: 4
+        cards:
+          - type: custom:tandoor-recipes-card
+            title: Recipes to Joomla
+            script: script.tandoor_recipe_to_joomla
+            grid_options:
+              columns: full
+```
+
+The shopping list and the meal plan are named after your space: `todo.tandoor_home_shopping_list` and
+`calendar.tandoor_home_meal_plan` for a space called Home. Settings → Devices & services → Tandoor recipes → the space's
+entities has yours; change the two lines to match.
+
 ## Recipes to Joomla
 
 The recipe picker, to push recipes to a Joomla site: see [Tandoor and Joomla](joomla.md#choose-recipes-on-a-dashboard).

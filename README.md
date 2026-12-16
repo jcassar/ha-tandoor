@@ -46,6 +46,11 @@ until its time has passed, then tomorrow's breakfast), for automations, or to ha
   <img width="640" alt="The meals card: a strip of days with Wednesday 16 chosen, and that day's breakfast, lunch (marked NEXT) and dinner, each with its recipe's picture, meal type, time, description and note." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_meals.png">
 </p>
 
+**📖 Tandoor, in a dashboard.** A card that folds into a bar of shortcuts to Tandoor's meal plan, shopping list and
+recipe import; unfolded, it searches your recipes and opens one to cook from: ingredients scaled to the servings you
+want, struck out as you go, and the steps, numbered. And a ready-made Recipes dashboard to paste in.
+[Cards](https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md#tandoor)
+
 **🗓️ The meal plan as a calendar, on your phone too.** Every planned meal in Home Assistant's calendar, at its
 meal's time (Dinner at 18:30) or all day, any month. Subscribe from your phone or Google Calendar, and the meal plan
 stays in sync there, through Home Assistant Cloud away from home.

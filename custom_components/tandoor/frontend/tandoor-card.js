@@ -1,0 +1,676 @@
+/* The Tandoor card of Home Assistant's tandoor integration: Tandoor in a dashboard. Folded, it is a bar with shortcuts
+ * to Tandoor's own pages; unfolded, it searches the recipes and opens one, to read and cook it in Home Assistant.
+ *
+ *   type: custom:tandoor-card
+ *   title: Tandoor                # optional
+ *   folded: true                  # optional: false to start unfolded
+ *   space: ...                    # optional: a config entry ID or title, when there are several spaces
+ *
+ * The bar: the space's name and how many recipes it has, shortcuts to Tandoor's meal plan, shopping list, recipe
+ * import and search, and the arrow that unfolds the card (remembered on this device).
+ *
+ * Unfolded: a search over the recipes' names, keywords and descriptions (accents and case set aside); without one, the
+ * recipes most recently added or changed. A recipe opens in the card: its picture, times and servings; the servings
+ * stepper scales the ingredients; an ingredient tapped is struck out (what is already in the bowl); the steps with
+ * their own ingredients and times. "Shopping list" puts its ingredients on Tandoor's shopping list, for the servings
+ * shown (tandoor.add_to_shopping_list). A recipe of the list drags onto the meals card (tandoor-meals-card) to plan it.
+ *
+ * The recipes come from the integration over the websocket (tandoor/recipes, tandoor/recipe, tandoor/links); their
+ * pictures from Home Assistant (/api/tandoor/image/...), fetched signed in. Plain JavaScript, no build step and no
+ * library.
+ *
+ * Copyright (c) 2026 Cassar & Son Industries L.L.C.
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+const TC_ICONS = {
+  down: "M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z",
+  back: "M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z",
+  search: "M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z",
+  calendar: "M19,19H5V8H19M16,1V3H8V1H6V3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3H18V1M17,12H12V17H17V12Z",
+  cart: "M17,18C15.89,18 15,18.89 15,20A2,2 0 0,0 17,22A2,2 0 0,0 19,20C19,18.89 18.1,18 17,18M1,2V4H3L6.6,11.59L5.24,14.04C5.09,14.32 5,14.65 5,15A2,2 0 0,0 7,17H19V15H7.42A0.25,0.25 0 0,1 7.17,14.75C7.17,14.7 7.18,14.66 7.2,14.63L8.1,13H15.55C16.3,13 16.96,12.58 17.3,11.97L20.88,5.5C20.95,5.34 21,5.17 21,5A1,1 0 0,0 20,4H5.21L4.27,2M7,18C5.89,18 5,18.89 5,20A2,2 0 0,0 7,22A2,2 0 0,0 9,20C9,18.89 8.1,18 7,18Z",
+  import: "M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z",
+  open: "M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z",
+  clock: "M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z",
+  wait: "M6,2H18V8H18V8L14,12L18,16V16H18V22H6V16H6V16L10,12L6,8V8H6V2M16,16.5L12,12.5L8,16.5V20H16V16.5M12,11.5L16,7.5V4H8V7.5L12,11.5M10,6H14V6.75L12,8.75L10,6.75V6Z",
+  people: "M16,13C15.71,13 15.38,13 15.03,13.05C16.19,13.89 17,15 17,16.5V19H23V16.5C23,14.17 18.33,13 16,13M8,13C5.67,13 1,14.17 1,16.5V19H15V16.5C15,14.17 10.33,13 8,13M8,11A3,3 0 0,0 11,8A3,3 0 0,0 8,5A3,3 0 0,0 5,8A3,3 0 0,0 8,11M16,11A3,3 0 0,0 19,8A3,3 0 0,0 16,5A3,3 0 0,0 13,8A3,3 0 0,0 16,11Z",
+  dish: "M11,9H9V2H7V9H5V2H3V9C3,11.12 4.66,12.84 6.75,12.97V22H9.25V12.97C11.34,12.84 13,11.12 13,9V2H11V9M16,6V14H18.5V22H21V2C18.24,2 16,4.24 16,6Z",
+  star: "M12,17.27L18.18,21L16.54,13.97L22,9.24L14.81,8.62L12,2L9.19,8.62L2,9.24L7.45,13.97L5.82,21L12,17.27Z",
+  plus: "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z",
+  minus: "M19,13H5V11H19V13Z",
+  link: "M3.9,12C3.9,10.29 5.29,8.9 7,8.9H11V7H7A5,5 0 0,0 2,12A5,5 0 0,0 7,17H11V15.1H7C5.29,15.1 3.9,13.71 3.9,12M8,13H16V11H8V13M17,7H13V8.9H17C18.71,8.9 20.1,10.29 20.1,12C20.1,13.71 18.71,15.1 17,15.1H13V17H17A5,5 0 0,0 22,12A5,5 0 0,0 17,7Z",
+  alert: "M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z",
+};
+
+const TC_DRAG = "application/x-tandoor-recipe";
+const TC_LIST = 12; // recipes shown at first, then this many more each time
+const TC_SITE = /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i; // the source site, a keyword not worth showing
+
+const tcicon = (name, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${TC_ICONS[name]}"/></svg>`;
+const tcesc = (v) =>
+  String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const tcfold = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** 90 → "1 h 30 min"; 0 → "". */
+function tcminutes(value) {
+  const m = Math.round(Number(value) || 0);
+  if (m <= 0) return "";
+  const h = Math.floor(m / 60);
+  return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ""}` : `${m} min`;
+}
+
+/** 1.5 → "1½", 0.333 → "⅓", 2.25 → "2¼", 0.4 → "0.4": kitchen amounts. */
+const TC_FRACTIONS = [[1 / 8, "⅛"], [1 / 4, "¼"], [1 / 3, "⅓"], [1 / 2, "½"], [2 / 3, "⅔"], [3 / 4, "¾"]];
+function tcamount(value) {
+  if (value == null || !Number.isFinite(value) || value <= 0) return "";
+  const whole = Math.floor(value + 1e-9);
+  const rest = value - whole;
+  if (rest < 0.02) return String(whole);
+  if (whole < 20) {
+    const frac = TC_FRACTIONS.find(([f]) => Math.abs(rest - f) < 0.02);
+    if (frac) return `${whole || ""}${frac[1]}`;
+  }
+  return String(Math.round(value * (value < 10 ? 100 : 10)) / (value < 10 ? 100 : 10));
+}
+
+/** A step's text without its own number: an imported "2. In a small bowl ..." under the card's step 2. Only when it
+ * is the step's one numbered line, so a real list inside a step stays a list. */
+function tcunnumber(text) {
+  const lines = String(text || "").split("\n");
+  const numbered = lines.filter((l) => /^\s*\d+[.)]\s+/.test(l));
+  return numbered.length === 1 ? lines.map((l) => l.replace(/^\s*\d+[.)]\s+/, "")).join("\n") : text;
+}
+
+/** Tandoor's step text (Markdown) as safe HTML: paragraphs, line breaks, lists, bold and italics; links as text. */
+function tcmarkdown(text) {
+  const inline = (line) =>
+    tcesc(line)
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+      .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g, (_, a, b) => `<b>${a ?? b}</b>`)
+      .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)|(^|[^_\w])_([^_\n]+)_(?!\w)/g, (_, p1, a, p2, b) => `${p1 ?? p2}<i>${a ?? b}</i>`);
+  const out = [];
+  let list = null;
+  const close = () => {
+    if (list) out.push(`</${list}>`);
+    list = null;
+  };
+  for (const block of String(text || "").replace(/\r/g, "").split(/\n{2,}/)) {
+    const lines = block.split("\n").map((l) => l.replace(/\s+$/, "")).filter((l) => l.trim());
+    if (!lines.length) continue;
+    let para = [];
+    const flush = () => {
+      if (para.length) out.push(`<p>${para.map(inline).join("<br>")}</p>`);
+      para = [];
+    };
+    for (const line of lines) {
+      const item = /^\s*(?:(\d+)[.)]|[-*+])\s+(.*)$/.exec(line);
+      if (item) {
+        flush();
+        const kind = item[1] ? "ol" : "ul";
+        if (list !== kind) {
+          close();
+          list = kind;
+          out.push(item[1] && item[1] !== "1" ? `<ol start="${Number(item[1])}">` : `<${kind}>`);
+        }
+        out.push(`<li>${inline(item[2])}</li>`);
+      } else {
+        if (list) close();
+        para.push(line.replace(/^#+\s*/, ""));
+      }
+    }
+    flush();
+    // A numbered step split into blocks ("1. ...", then "2. ...") reads as one list.
+  }
+  close();
+  return out.join("").replace(/<\/ol><ol start="\d+">/g, "");
+}
+
+const TC_STYLE = `
+  :host { display: block; }
+  [hidden] { display: none !important; }
+  ha-card { overflow: clip; container-type: inline-size; }
+  .icon { width: 20px; height: 20px; fill: currentColor; flex: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  a { color: inherit; }
+
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 14px 14px 18px; cursor: pointer; user-select: none; }
+  .badge { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; flex: none;
+    background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .14); overflow: hidden; }
+  .badge img { width: 40px; height: 40px; display: block; }
+  .titles { flex: 1; min-width: 0; }
+  h1 { margin: 0; font-size: 1.15rem; font-weight: 600; line-height: 1.3; color: var(--primary-text-color); }
+  .sub { font-size: .85rem; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .links { display: flex; gap: 4px; }
+  .round { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; text-decoration: none;
+    color: var(--secondary-text-color); transition: background .15s, color .15s, transform .25s; }
+  .round:hover { background: var(--secondary-background-color, rgba(127,127,127,.12)); color: var(--primary-color); }
+  .fold { color: var(--primary-text-color); }
+  ha-card.open .fold { transform: rotate(180deg); }
+  .body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
+  ha-card.open .body { grid-template-rows: 1fr; }
+  .inner { overflow: hidden; min-height: 0; }
+  .pane { padding: 0 18px 18px; }
+
+  .searchbox { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 22px;
+    background: var(--secondary-background-color, rgba(127,127,127,.1)); color: var(--secondary-text-color); }
+  .searchbox:focus-within { box-shadow: 0 0 0 2px var(--primary-color); }
+  .searchbox input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: .95rem;
+    color: var(--primary-text-color); }
+  .label { margin: 14px 2px 8px; font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--secondary-text-color); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .tile { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; text-align: left; cursor: pointer;
+    background: var(--secondary-background-color, rgba(127,127,127,.08)); transition: transform .15s, box-shadow .15s; }
+  .tile:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0,0,0,.15); }
+  .tile:focus-visible { outline: 2px solid var(--primary-color); }
+  .pic { aspect-ratio: 4 / 3; position: relative; overflow: hidden; display: grid; place-items: center;
+    background: linear-gradient(135deg, rgba(var(--rgb-primary-color, 3, 169, 244), .35), rgba(var(--rgb-primary-color, 3, 169, 244), .1));
+    color: var(--primary-color); }
+  .pic > .icon { width: 36px; height: 36px; opacity: .55; }
+  .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .35s; }
+  .pic img.loaded { opacity: 1; }
+  .tile .tn { padding: 8px 10px 2px; font-weight: 600; font-size: .9rem; line-height: 1.25; color: var(--primary-text-color);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .tile .ts { padding: 0 10px 10px; font-size: .75rem; color: var(--secondary-text-color); display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 4px; }
+  .tile .ts .icon { width: 14px; height: 14px; }
+  .more { display: block; margin: 14px auto 0; height: 36px; padding: 0 18px; border-radius: 18px; font-weight: 600; font-size: .85rem;
+    color: var(--primary-color); border: 1px solid rgba(var(--rgb-primary-color, 3, 169, 244), .45); }
+  .msg { padding: 26px 12px; text-align: center; color: var(--secondary-text-color); font-size: .9rem; }
+  .msg.err { color: var(--error-color, #db4437); }
+  .skel { aspect-ratio: 4 / 3.9; border-radius: 14px; background: linear-gradient(90deg, rgba(127,127,127,.12) 25%, rgba(127,127,127,.22) 37%, rgba(127,127,127,.12) 63%);
+    background-size: 400% 100%; animation: shimmer 1.4s ease infinite; }
+
+  /* A recipe */
+  .rtop { display: flex; align-items: center; gap: 8px; margin: 0 -6px 10px; }
+  .rtop .grow { flex: 1; }
+  .hero { border-radius: 16px; aspect-ratio: 16 / 7; }
+  .hero > .icon { width: 48px; height: 48px; }
+  h2 { margin: 14px 0 4px; font-size: 1.3rem; line-height: 1.25; font-weight: 600; color: var(--primary-text-color); }
+  .rdesc { margin: 0; font-size: .9rem; line-height: 1.45; color: var(--secondary-text-color); }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .meta span { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; font-size: .82rem;
+    background: var(--secondary-background-color, rgba(127,127,127,.1)); color: var(--primary-text-color); }
+  .meta .icon { width: 16px; height: 16px; color: var(--primary-color); }
+  .kw { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .kw span { padding: 2px 10px; border-radius: 10px; font-size: .75rem; background: rgba(127,127,127,.14); color: var(--secondary-text-color); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+  .stepper { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 4px; border-radius: 20px;
+    border: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+  .stepper .round { width: 32px; height: 32px; }
+  .stepper .v { min-width: 70px; text-align: center; font-weight: 600; font-size: .9rem; }
+  .btn { height: 40px; padding: 0 16px; border-radius: 20px; font-weight: 600; font-size: .88rem; display: inline-flex; align-items: center;
+    gap: 8px; text-decoration: none; }
+  .btn .icon { width: 18px; height: 18px; }
+  .btn.primary { background: var(--primary-color); color: var(--text-primary-color, #fff); box-shadow: 0 2px 8px rgba(var(--rgb-primary-color, 3, 169, 244), .35); }
+  .btn.primary:disabled { opacity: .55; box-shadow: none; cursor: default; }
+  .btn.flat { color: var(--primary-color); }
+  .cols { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 26px; margin-top: 20px; align-items: start; }
+  h3 { margin: 0 0 8px; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color); }
+  .ings { list-style: none; margin: 0; padding: 0; }
+  .ings li { display: flex; gap: 10px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.14));
+    font-size: .92rem; cursor: pointer; user-select: none; color: var(--primary-text-color); transition: opacity .15s; }
+  .ings li .q { min-width: 62px; font-weight: 600; color: var(--primary-color); white-space: nowrap; }
+  .ings li .n { color: var(--secondary-text-color); font-size: .82rem; }
+  .ings li.done { opacity: .45; text-decoration: line-through; }
+  .ings li.head { cursor: default; border: 0; padding-top: 12px; font-size: .8rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .04em; color: var(--secondary-text-color); }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  .steps > li { position: relative; padding: 0 0 18px 44px; counter-increment: step; }
+  .steps > li::before { content: counter(step); position: absolute; left: 0; top: -2px; width: 30px; height: 30px; border-radius: 50%;
+    display: grid; place-items: center; font-weight: 700; font-size: .85rem; background: var(--primary-color); color: var(--text-primary-color, #fff); }
+  .steps > li::after { content: ""; position: absolute; left: 14px; top: 32px; bottom: 4px; width: 2px; background: var(--divider-color, rgba(127,127,127,.2)); }
+  .steps > li:last-child::after { display: none; }
+  .steps .sname { font-weight: 600; margin-bottom: 4px; color: var(--primary-text-color); }
+  .steps .stime { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; color: var(--secondary-text-color); margin-bottom: 4px; }
+  .steps .stime .icon { width: 14px; height: 14px; }
+  .steps .sing { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+  .steps .sing span { padding: 2px 9px; border-radius: 10px; font-size: .76rem; background: rgba(var(--rgb-primary-color, 3, 169, 244), .12);
+    color: var(--primary-text-color); }
+  .text { font-size: .95rem; line-height: 1.55; color: var(--primary-text-color); }
+  .text p { margin: 0 0 8px; }
+  .text ol, .text ul { margin: 0 0 8px; padding-left: 20px; }
+  .text li { margin-bottom: 4px; }
+  .toast { margin-top: 12px; padding: 10px 14px; border-radius: 12px; font-size: .88rem; display: flex; gap: 8px; align-items: center;
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), .12); color: var(--primary-text-color); }
+  .toast.err { background: rgba(219, 68, 55, .12); color: var(--error-color, #db4437); }
+  @container (max-width: 560px) {
+    .cols { grid-template-columns: 1fr; gap: 18px; }
+    header { padding: 12px 10px 12px 14px; gap: 10px; }
+    .pane { padding: 0 12px 14px; }
+    .links .opt { display: none; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+    .hero { aspect-ratio: 16 / 9; }
+  }
+  @keyframes shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
+`;
+
+class TandoorCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._recipes = null; // every recipe of the space, loaded when first unfolded
+    this._links = null; // Tandoor's pages
+    this._error = "";
+    this._query = "";
+    this._shown = TC_LIST;
+    this._recipe = null; // the recipe open: the answer of tandoor/recipe, or {loading: id}
+    this._servings = null;
+    this._done = new Set(); // the ingredients struck out: "step.index"
+    this._toast = null;
+    this._pictures = new Map();
+  }
+
+  static getStubConfig() {
+    return {};
+  }
+
+  setConfig(config) {
+    this._config = { title: "Tandoor", folded: true, ...config };
+    const kept = this._storeKey && localStorage.getItem(this._storeKey);
+    this._open = kept ? kept === "open" : !this._config.folded;
+    if (this.shadowRoot.childElementCount) this._render();
+  }
+
+  get _storeKey() {
+    return `tandoor-card:${this._config?.space || ""}:${this._config?.title || ""}`;
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (first) {
+      this._render();
+      this._loadLinks();
+      if (this._open) this._loadRecipes();
+    }
+  }
+
+  getCardSize() {
+    return this._open ? 8 : 1;
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6, rows: "auto" };
+  }
+
+  // ------------------------------------------------------------------ data
+
+  _msg(type, extra = {}) {
+    const msg = { type, ...extra };
+    if (this._config.space) msg.space = this._config.space;
+    return this._hass.connection.sendMessagePromise(msg);
+  }
+
+  async _loadLinks() {
+    try {
+      this._links = await this._msg("tandoor/links");
+      this._space = this._links.space;
+    } catch (err) {
+      this._links = null;
+    }
+    this._renderHeader();
+  }
+
+  async _loadRecipes() {
+    if (this._recipes || this._loadingList) return;
+    this._loadingList = true;
+    try {
+      const answer = await this._msg("tandoor/recipes");
+      this._recipes = answer.recipes;
+      this._space = answer.space;
+      this._error = "";
+    } catch (err) {
+      this._error = err?.message || String(err);
+    }
+    this._loadingList = false;
+    this._renderHeader();
+    this._renderBody();
+  }
+
+  async _openRecipe(id) {
+    this._recipe = { loading: id };
+    this._toast = null;
+    this._done = new Set();
+    this._renderBody();
+    this._scrollTop();
+    try {
+      const recipe = await this._msg("tandoor/recipe", { recipe_id: id });
+      if (this._recipe?.loading !== id) return; // gone back meanwhile
+      this._recipe = recipe;
+      this._servings = recipe.servings || 1;
+    } catch (err) {
+      if (this._recipe?.loading !== id) return;
+      this._recipe = { error: err?.message || String(err) };
+    }
+    this._renderBody();
+  }
+
+  async _toShopping() {
+    const r = this._recipe;
+    this._toast = { busy: true };
+    this._renderBody();
+    try {
+      await this._hass.callService("tandoor", "add_to_shopping_list", {
+        config_entry_id: r.entry_id,
+        recipe_id: r.id,
+        servings: this._servings,
+      });
+      this._toast = { text: `The ingredients for ${this._servings} ${this._servings === 1 ? "serving" : "servings"} are on the shopping list.` };
+    } catch (err) {
+      this._toast = { error: true, text: `Not added: ${err?.message || err}` };
+    }
+    this._renderBody();
+  }
+
+  /** A picture, loaded once per address and size. */
+  async _picture(img) {
+    const size = img.dataset.size || 480;
+    const key = `${img.dataset.src}?${size}`;
+    if (!this._pictures.has(key)) {
+      this._pictures.set(key, this._hass.fetchWithAuth(`${img.dataset.src}?size=${size}`)
+        .then(async (resp) => (resp.ok ? URL.createObjectURL(await resp.blob()) : ""))
+        .catch(() => ""));
+    }
+    const url = await this._pictures.get(key);
+    if (!url) return;
+    img.onload = () => img.classList.add("loaded");
+    img.src = url;
+  }
+
+  _pictures_in(root) {
+    root.querySelectorAll("img[data-src]").forEach((img) => this._picture(img));
+  }
+
+  _scrollTop() {
+    const card = this.shadowRoot.querySelector("ha-card");
+    if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // ------------------------------------------------------------------ rendering
+
+  _render() {
+    const root = this.shadowRoot;
+    if (!root.childElementCount) {
+      root.innerHTML = `<style>${TC_STYLE}</style>
+        <ha-card>
+          <header role="button" tabindex="0" aria-expanded="false">
+            <div class="badge"><img src="/tandoor/logo.png" alt=""></div>
+            <div class="titles"><h1></h1><div class="sub"></div></div>
+            <div class="links"></div>
+            <span class="round fold" aria-hidden="true">${tcicon("down")}</span>
+          </header>
+          <div class="body"><div class="inner"><div class="pane"></div></div></div>
+        </ha-card>`;
+      const header = root.querySelector("header");
+      header.addEventListener("click", (e) => {
+        if (!e.target.closest("a")) this._toggle();
+      });
+      header.addEventListener("keydown", (e) => {
+        if ((e.key === "Enter" || e.key === " ") && e.target === header) {
+          e.preventDefault();
+          this._toggle();
+        }
+      });
+      const pane = root.querySelector(".pane");
+      pane.addEventListener("click", (e) => this._click(e));
+      pane.addEventListener("keydown", (e) => {
+        const tile = e.target.closest?.(".tile[data-id]");
+        if (tile && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          this._openRecipe(Number(tile.dataset.id));
+        }
+      });
+      pane.addEventListener("input", (e) => {
+        if (e.target.matches("input[type=search]")) {
+          this._query = e.target.value;
+          this._shown = TC_LIST;
+          this._renderList();
+        }
+      });
+      pane.addEventListener("dragstart", (e) => this._dragStart(e));
+      pane.addEventListener("dragend", () => window.dispatchEvent(new CustomEvent("tandoor-recipe-drag", { detail: { active: false } })));
+    }
+    this._renderHeader();
+    this._renderBody();
+  }
+
+  _toggle() {
+    this._open = !this._open;
+    try {
+      localStorage.setItem(this._storeKey, this._open ? "open" : "folded");
+    } catch (err) {
+      /* private browsing: not remembered */
+    }
+    if (this._open) this._loadRecipes();
+    this._renderHeader();
+    this._renderBody();
+  }
+
+  _renderHeader() {
+    const root = this.shadowRoot;
+    const card = root.querySelector("ha-card");
+    if (!card) return;
+    card.classList.toggle("open", !!this._open);
+    root.querySelector("header").setAttribute("aria-expanded", String(!!this._open));
+    root.querySelector("h1").textContent = this._config.title;
+    const count = this._recipes ? `${this._recipes.length} ${this._recipes.length === 1 ? "recipe" : "recipes"}` : "";
+    root.querySelector(".sub").textContent = [this._space, count].filter(Boolean).join(" · ") || "Recipes, meal plan and shopping";
+    const l = this._links;
+    root.querySelector(".links").innerHTML = l
+      ? [
+          ["meal_plan", "calendar", "Meal plan in Tandoor", ""],
+          ["shopping", "cart", "Shopping list in Tandoor", ""],
+          ["import", "import", "Import a recipe in Tandoor", "opt"],
+          ["search", "search", "Search in Tandoor", "opt"],
+        ]
+          .map(([key, icon, label, cls]) =>
+            `<a class="round ${cls}" href="${tcesc(l[key])}" target="_blank" rel="noreferrer" title="${label}" aria-label="${label}">${tcicon(icon)}</a>`)
+          .join("")
+      : "";
+  }
+
+  _renderBody() {
+    const pane = this.shadowRoot.querySelector(".pane");
+    if (!pane) return;
+    if (!this._open) {
+      pane.innerHTML = "";
+      return;
+    }
+    if (this._recipe) {
+      pane.innerHTML = this._recipeHtml();
+      this._pictures_in(pane);
+      return;
+    }
+    if (!pane.querySelector(".searchbox")) {
+      pane.innerHTML = `
+        <label class="searchbox">${tcicon("search")}
+          <input type="search" placeholder="Search the recipes" aria-label="Search the recipes" autocomplete="off">
+        </label>
+        <div class="list"></div>`;
+    }
+    const input = pane.querySelector("input[type=search]");
+    if (input.value !== this._query) input.value = this._query;
+    this._renderList();
+  }
+
+  _found() {
+    const words = tcfold(this._query).split(/\s+/).filter(Boolean);
+    const all = this._recipes || [];
+    if (!words.length) {
+      return [...all].sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")));
+    }
+    const scored = [];
+    for (const r of all) {
+      const name = tcfold(r.name);
+      const rest = tcfold(`${(r.keywords || []).join(" ")} ${r.description}`);
+      if (!words.every((w) => name.includes(w) || rest.includes(w))) continue;
+      scored.push([words.every((w) => name.includes(w)) ? 0 : 1, r]);
+    }
+    return scored.sort((a, b) => a[0] - b[0]).map((s) => s[1]);
+  }
+
+  _renderList() {
+    const list = this.shadowRoot.querySelector(".list");
+    if (!list) return;
+    if (this._error) {
+      list.innerHTML = `<div class="msg err">${tcicon("alert")}<br>Cannot read the recipes: ${tcesc(this._error)}</div>`;
+      return;
+    }
+    if (!this._recipes) {
+      list.innerHTML = `<div class="label">&nbsp;</div><div class="grid">${'<div class="skel"></div>'.repeat(6)}</div>`;
+      return;
+    }
+    const found = this._found();
+    if (!found.length) {
+      list.innerHTML = `<div class="msg">${this._recipes.length ? `No recipe matches “${tcesc(this._query)}”.` : "No recipe in Tandoor yet."}</div>`;
+      return;
+    }
+    const label = this._query.trim() ? `${found.length} ${found.length === 1 ? "recipe" : "recipes"}` : "Recently added";
+    list.innerHTML = `<div class="label">${label}</div>
+      <div class="grid">${found.slice(0, this._shown).map((r) => this._tileHtml(r)).join("")}</div>
+      ${found.length > this._shown ? `<button class="more" data-act="more">Show more</button>` : ""}`;
+    this._pictures_in(list);
+  }
+
+  _tileHtml(r) {
+    const time = tcminutes((r.working_time || 0) + (r.waiting_time || 0));
+    return `<div class="tile" role="button" tabindex="0" draggable="true" data-id="${r.id}" title="${tcesc(r.name)}">
+      <div class="pic">${tcicon("dish")}${r.image ? `<img data-src="${tcesc(r.image)}" data-size="320" alt="">` : ""}</div>
+      <div class="tn">${tcesc(r.name)}</div>
+      <div class="ts">${time ? `${tcicon("clock")}${time}` : r.servings ? `${tcicon("people")}${r.servings}` : "&nbsp;"}</div>
+    </div>`;
+  }
+
+  _ingredientText(ing, scale) {
+    const amount = ing.amount != null ? ing.amount * scale : null;
+    const many = amount != null && amount > 1;
+    const unit = ing.unit ? (many ? ing.unit_plural : ing.unit) : "";
+    const food = ing.food ? (many && !ing.unit ? ing.food_plural : ing.food) : ing.text;
+    return { q: [tcamount(amount), unit].filter(Boolean).join(" "), food, note: ing.note };
+  }
+
+  _recipeHtml() {
+    const r = this._recipe;
+    const top = `<div class="rtop"><button class="btn flat" data-act="back">${tcicon("back")}Recipes</button><span class="grow"></span>
+      ${r.url ? `<a class="btn flat" href="${tcesc(r.url)}" target="_blank" rel="noreferrer">${tcicon("open")}Tandoor</a>` : ""}</div>`;
+    if (r.loading) {
+      return `${top}<div class="skel" style="aspect-ratio:16/7"></div><div class="msg">Opening the recipe…</div>`;
+    }
+    if (r.error) return `${top}<div class="msg err">Cannot open the recipe: ${tcesc(r.error)}</div>`;
+    const scale = (this._servings || 1) / (r.servings || 1);
+    const time = (label, icon, m) => (tcminutes(m) ? `<span title="${label}">${tcicon(icon)}${label} ${tcminutes(m)}</span>` : "");
+    const keywords = (r.keywords || []).filter((k) => !TC_SITE.test(k));
+    const all = [];
+    r.steps.forEach((s, si) => s.ingredients.forEach((ing, ii) => all.push({ ing, key: `${si}.${ii}` })));
+    const ings = all.length
+      ? `<ul class="ings">${all
+          .map(({ ing, key }) => {
+            if (ing.header) return `<li class="head">${tcesc(ing.food || ing.note || ing.text)}</li>`;
+            const t = this._ingredientText(ing, scale);
+            return `<li data-ing="${key}" class="${this._done.has(key) ? "done" : ""}"><span class="q">${tcesc(t.q)}</span>
+              <span>${tcesc(t.food)}${t.note ? ` <span class="n">${tcesc(t.note)}</span>` : ""}</span></li>`;
+          })
+          .join("")}</ul>`
+      : `<div class="msg">No ingredients listed.</div>`;
+    const steps = r.steps.filter((s) => s.instruction.trim() || s.name || s.ingredients.length);
+    // A step's own ingredients, beside it, only when they are spread over several steps (else it repeats the list).
+    const spread = steps.filter((s) => s.ingredients.some((i) => !i.header)).length > 1;
+    const stepsHtml = steps.length
+      ? `<ol class="steps">${steps
+          .map((s) => {
+            const own = s.ingredients.filter((i) => !i.header).map((i) => {
+              const t = this._ingredientText(i, scale);
+              return `<span>${tcesc([t.q, t.food].filter(Boolean).join(" "))}</span>`;
+            });
+            return `<li>${s.name ? `<div class="sname">${tcesc(s.name)}</div>` : ""}
+              ${s.time ? `<div class="stime">${tcicon("clock")}${tcminutes(s.time)}</div>` : ""}
+              ${own.length && spread ? `<div class="sing">${own.join("")}</div>` : ""}
+              <div class="text">${tcmarkdown(tcunnumber(s.instruction))}</div></li>`;
+          })
+          .join("")}</ol>`
+      : `<div class="msg">No steps written.</div>`;
+    const toast = this._toast
+      ? this._toast.busy
+        ? `<div class="toast">Adding to the shopping list…</div>`
+        : `<div class="toast ${this._toast.error ? "err" : ""}">${tcicon(this._toast.error ? "alert" : "cart")}${tcesc(this._toast.text)}</div>`
+      : "";
+    return `${top}
+      <div class="pic hero">${tcicon("dish")}${r.image ? `<img data-src="${tcesc(r.image)}" data-size="960" alt="">` : ""}</div>
+      <h2>${tcesc(r.name)}</h2>
+      ${r.description ? `<p class="rdesc">${tcesc(r.description)}</p>` : ""}
+      <div class="meta">
+        ${time("Prep", "clock", r.working_time)}${time("Wait", "wait", r.waiting_time)}
+        ${r.rating ? `<span>${tcicon("star")}${Number(r.rating).toFixed(r.rating % 1 ? 1 : 0)}</span>` : ""}
+        ${r.source_url ? `<span><a href="${tcesc(r.source_url)}" target="_blank" rel="noreferrer" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none">${tcicon("link")}Source</a></span>` : ""}
+      </div>
+      ${keywords.length ? `<div class="kw">${keywords.map((k) => `<span>${tcesc(k)}</span>`).join("")}</div>` : ""}
+      <div class="bar">
+        <span class="stepper">
+          <button class="round" data-act="less" aria-label="Fewer servings">${tcicon("minus")}</button>
+          <span class="v">${this._servings} ${tcesc(r.servings_text && isNaN(Number(r.servings_text)) ? r.servings_text : this._servings === 1 ? "serving" : "servings")}</span>
+          <button class="round" data-act="more-servings" aria-label="More servings">${tcicon("plus")}</button>
+        </span>
+        <button class="btn primary" data-act="shop" ${this._toast?.busy ? "disabled" : ""}>${tcicon("cart")}Shopping list</button>
+      </div>
+      ${toast}
+      <div class="cols">
+        <section><h3>Ingredients</h3>${ings}</section>
+        <section><h3>Steps</h3>${stepsHtml}</section>
+      </div>`;
+  }
+
+  _click(e) {
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "back") {
+      this._recipe = null;
+      this._renderBody();
+      return;
+    }
+    if (act === "more") {
+      this._shown += TC_LIST;
+      this._renderList();
+      return;
+    }
+    if (act === "less" || act === "more-servings") {
+      this._servings = Math.max(1, Math.min(100, (this._servings || 1) + (act === "less" ? -1 : 1)));
+      this._renderBody();
+      return;
+    }
+    if (act === "shop") {
+      this._toShopping();
+      return;
+    }
+    const ing = e.target.closest("li[data-ing]");
+    if (ing) {
+      const key = ing.dataset.ing;
+      if (this._done.has(key)) this._done.delete(key);
+      else this._done.add(key);
+      ing.classList.toggle("done", this._done.has(key));
+      return;
+    }
+    const tile = e.target.closest(".tile[data-id]");
+    if (tile) this._openRecipe(Number(tile.dataset.id));
+  }
+
+  _dragStart(e) {
+    const tile = e.target.closest?.(".tile[data-id]");
+    const recipe = tile && (this._recipes || []).find((r) => r.id === Number(tile.dataset.id));
+    if (!recipe) return;
+    e.dataTransfer.effectAllowed = "copy";
+    e.dataTransfer.setData(TC_DRAG, JSON.stringify({ id: recipe.id, name: recipe.name, servings: recipe.servings, image: recipe.image }));
+    e.dataTransfer.setData("text/plain", recipe.name);
+    window.dispatchEvent(new CustomEvent("tandoor-recipe-drag", { detail: { active: true } }));
+  }
+}
+
+if (!customElements.get("tandoor-card")) {
+  customElements.define("tandoor-card", TandoorCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: "tandoor-card",
+    name: "Tandoor",
+    description: "Search the Tandoor recipes and read one, ingredients and steps, with shortcuts to Tandoor's meal plan and shopping list. Folds into a bar.",
+    preview: false,
+    documentationURL: "https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md",
+  });
+}

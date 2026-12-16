@@ -3,6 +3,11 @@
 tandoor/recipes answers with every recipe of a space: what the recipe picker card lists (name, description, times,
 keywords) and whether it has a picture, which the card then loads from the image view (views.py).
 
+tandoor/recipe answers with one recipe in full, for the Tandoor card: its times, servings, keywords and picture,
+its steps with their instructions (Markdown, as Tandoor keeps them) and ingredients (amount for the recipe's
+servings, unit, food, note), and its pages in Tandoor. tandoor/links gives Tandoor's own pages (meal plan, shopping,
+import, search, books) for the card's shortcuts.
+
 tandoor/calendar_feed answers with the meal plan's calendar feed addresses (feed.py), for the meals card's "Add to
 my calendar".
 
@@ -26,7 +31,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .api import TandoorError
+from .api import TandoorError, TandoorResponseError
 from .const import DOMAIN, IMAGE_URL
 from .coordinator import TandoorConfigEntry, meal_times, to_meal
 from .feed import feed_urls
@@ -41,6 +46,8 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_recipes)
     websocket_api.async_register_command(hass, ws_meals)
     websocket_api.async_register_command(hass, ws_calendar_feed)
+    websocket_api.async_register_command(hass, ws_recipe)
+    websocket_api.async_register_command(hass, ws_links)
 
 
 def _entry(
@@ -200,3 +207,119 @@ def ws_calendar_feed(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     if (entry := _entry(hass, connection, msg)) is None:
         return
     connection.send_result(msg["id"], {"space": entry.title, "entry_id": entry.entry_id, **feed_urls(hass, entry)})
+
+
+def _named(item: Any) -> tuple[str, str]:
+    """A unit's or a food's name and plural ("" when it has none)."""
+    if not isinstance(item, dict):
+        return "", ""
+    name = str(item.get("name") or "")
+    return name, str(item.get("plural_name") or "") or name
+
+
+def _ingredient(raw: dict[str, Any]) -> dict[str, Any]:
+    unit, units = _named(raw.get("unit"))
+    food, foods = _named(raw.get("food"))
+    no_amount = bool(raw.get("no_amount"))
+    amount = raw.get("amount")
+    return {
+        "header": bool(raw.get("is_header")),
+        "amount": None if no_amount or not amount else float(amount),
+        "unit": unit,
+        "unit_plural": units,
+        "food": food,
+        "food_plural": foods,
+        "note": str(raw.get("note") or ""),
+        # What was imported, for an ingredient Tandoor could not split into amount, unit and food.
+        "text": str(raw.get("original_text") or "") if not food else "",
+    }
+
+
+def _links(client: Any) -> dict[str, str]:
+    return {
+        "tandoor": client.url,
+        "meal_plan": client.meal_plan_url,
+        "shopping": f"{client.url}/shopping",
+        "import": f"{client.url}/recipe/import",
+        "search": f"{client.url}/advanced-search",
+        "books": f"{client.url}/books",
+    }
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "tandoor/recipe",
+        vol.Required("recipe_id"): vol.All(int, vol.Range(min=1)),
+        vol.Optional("space"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_recipe(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """One recipe in full: its steps, with their ingredients and instructions."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    runtime = entry.runtime_data
+    recipe_id = msg["recipe_id"]
+    try:
+        recipe = await runtime.client.async_get_recipe(recipe_id)
+    except TandoorResponseError as err:
+        if err.status == 404:
+            connection.send_error(msg["id"], "not_found", f"Tandoor has no recipe {recipe_id}")
+            return
+        connection.send_error(msg["id"], "tandoor_error", f"Cannot read the recipe: {err}")
+        return
+    except TandoorError as err:
+        connection.send_error(msg["id"], "tandoor_error", f"Cannot read the recipe: {err}")
+        return
+    runtime.images[recipe_id] = recipe.get("image") or None
+    steps = []
+    for step in sorted((s for s in recipe.get("steps") or [] if isinstance(s, dict)), key=lambda s: s.get("order") or 0):
+        steps.append(
+            {
+                "name": str(step.get("name") or ""),
+                "instruction": str(step.get("instruction") or ""),
+                "time": step.get("time") or 0,
+                "ingredients": [
+                    _ingredient(i)
+                    for i in sorted(
+                        (i for i in step.get("ingredients") or [] if isinstance(i, dict)),
+                        key=lambda i: i.get("order") or 0,
+                    )
+                ],
+            }
+        )
+    connection.send_result(
+        msg["id"],
+        {
+            "space": entry.title,
+            "entry_id": entry.entry_id,
+            "id": recipe_id,
+            "name": recipe.get("name") or "",
+            "description": recipe.get("description") or "",
+            "keywords": _keywords(recipe),
+            "servings": recipe.get("servings") or 1,
+            "servings_text": recipe.get("servings_text") or "",
+            "working_time": recipe.get("working_time") or 0,
+            "waiting_time": recipe.get("waiting_time") or 0,
+            "rating": recipe.get("rating"),
+            "last_cooked": recipe.get("last_cooked") or None,
+            "source_url": recipe.get("source_url") or None,
+            "url": runtime.client.recipe_url(recipe_id),
+            "image": IMAGE_URL.format(entry_id=entry.entry_id, recipe_id=recipe_id) if recipe.get("image") else None,
+            "steps": steps,
+            "links": _links(runtime.client),
+        },
+    )
+
+
+@websocket_api.websocket_command({vol.Required("type"): "tandoor/links", vol.Optional("space"): str})
+@callback
+def ws_links(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Tandoor's own pages: the meal plan, the shopping list, recipe import, search and books."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    connection.send_result(
+        msg["id"], {"space": entry.title, "entry_id": entry.entry_id, **_links(entry.runtime_data.client)}
+    )

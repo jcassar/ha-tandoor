@@ -21,6 +21,7 @@ ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 # The recipe picker card (frontend/tandoor-recipes-card.js) and the pictures it shows.
 CARD_URL = "/tandoor/tandoor-recipes-card.js"
 MEALS_CARD_URL = "/tandoor/tandoor-meals-card.js"  # the meals card (frontend/tandoor-meals-card.js)
+TANDOOR_CARD_URL = "/tandoor/tandoor-card.js"  # the Tandoor card (frontend/tandoor-card.js)
 ICONS_URL = "/tandoor/tandoor-icons.js"  # the icon set: tandoor:logo, for a dashboard's icon in the sidebar
 LOGO_URL = "/tandoor/logo.png"  # the integration's icon (brand/icon@2x.png), in the card's header
 IMAGE_URL = "/api/tandoor/image/{entry_id}/{recipe_id}"
