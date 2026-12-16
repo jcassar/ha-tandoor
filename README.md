@@ -43,7 +43,7 @@ until its time has passed, then tomorrow's breakfast), for automations, or to ha
 [Devices and entities](https://github.com/jcassar/ha-tandoor/blob/main/docs/entities.md)
 
 <p align="center">
-  <img width="640" alt="The meals card: a strip of days with Wednesday 16 chosen, and that day's breakfast, lunch (marked NEXT) and dinner, each with its recipe's picture, meal type, time, description and note." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_meals.png">
+  <img width="640" alt="The meals card: a strip of days with Wednesday 16 chosen, and that day's meals, each with its recipe's picture, meal type, time, description and note: breakfast, already past and dimmed, lunch marked NEXT, and dinner." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_meals.png">
 </p>
 
 **📖 Tandoor, in a dashboard.** A card that folds into a bar of shortcuts to Tandoor's meal plan, shopping list and
