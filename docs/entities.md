@@ -32,8 +32,23 @@ The item's description is the recipe it was added for.
 
 ## The meal plan calendar
 
-A meal whose meal type has a time (set it in Tandoor's meal types) is a one-hour event at that time. The others,
-and meals over several days, are all-day events. The event's title is "Dinner: Lasagna", and its description has
-the note, the servings and the recipe's link. The calendar reads Tandoor for whatever month you look at.
+A meal whose meal type has a time is an event at that time, an hour long. The others, and meals over several days,
+are all-day events. The event's title is "Dinner: Lasagna", and its description has the note, the servings and the
+recipe's link. The calendar reads Tandoor for whatever month you look at.
+
+### Meal times
+
+A meal type takes its time from Tandoor's meal types, if it has one there. For those without, give them one in
+Home Assistant: Settings → Devices & services → **Tandoor Recipes** → **Configure**. The form lists the meal types
+that have no time in Tandoor, with a suggestion by name (Breakfast 7:30, Lunch 12:00, Dinner 18:30); leave one
+empty and its meals stay all-day events. **Meal length** sets how long a meal lasts in the calendar (an hour by
+default).
+
+The calendar, the phone calendar feed, the meals card and the sensors (the next meal) all use these times.
+
+### On your phone
+
+The meal plan is also a calendar feed your phone's calendar, or Google Calendar, subscribes to: see
+[Add to my calendar](cards.md#add-to-my-calendar).
 
 [← Back to the README](../README.md)

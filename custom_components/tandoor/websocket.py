@@ -3,6 +3,9 @@
 tandoor/recipes answers with every recipe of a space: what the recipe picker card lists (name, description, times,
 keywords) and whether it has a picture, which the card then loads from the image view (views.py).
 
+tandoor/calendar_feed answers with the meal plan's calendar feed addresses (feed.py), for the meals card's "Add to
+my calendar".
+
 tandoor/meals answers with the meal plan of a range of days, for the meals card: each meal with its type, time,
 servings and note, and its recipe's description, times, keywords and picture; with the meal types (to plan a recipe
 dropped on a day) and what is left on the shopping list, with its To-do list's entity.
@@ -25,7 +28,8 @@ from homeassistant.util import dt as dt_util
 
 from .api import TandoorError
 from .const import DOMAIN, IMAGE_URL
-from .coordinator import TandoorConfigEntry, to_meal
+from .coordinator import TandoorConfigEntry, meal_times, to_meal
+from .feed import feed_urls
 
 MEALS_MOST_DAYS = 62
 SHOPPING_MOST = 100
@@ -36,6 +40,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     """Registers tandoor/recipes."""
     websocket_api.async_register_command(hass, ws_recipes)
     websocket_api.async_register_command(hass, ws_meals)
+    websocket_api.async_register_command(hass, ws_calendar_feed)
 
 
 def _entry(
@@ -134,9 +139,10 @@ async def ws_meals(
     except TandoorError as err:
         connection.send_error(msg["id"], "tandoor_error", f"Cannot read the meal plan: {err}")
         return
+    times = meal_times(entry)
     meals = []
     for item in raw:
-        if (meal := to_meal(item)) is None:
+        if (meal := to_meal(item, times)) is None:
             continue
         out = meal.as_dict(runtime.client)  # with to_date for a meal over several days
         recipe = item.get("recipe") if isinstance(item.get("recipe"), dict) else None
@@ -174,7 +180,7 @@ async def ws_meals(
             "meal_plan_url": runtime.client.meal_plan_url,
             "meals": [m[1] for m in meals],
             "meal_types": [
-                {"id": t.get("id"), "name": t.get("name") or "", "time": (t.get("time") or "")[:5] or None}
+                {"id": t.get("id"), "name": t.get("name") or "", "time": (t.get("time") or "")[:5] or times.get(str(t.get("id")))}
                 for t in sorted(types, key=lambda t: t.get("order") or 0)
                 if t.get("id") is not None
             ],
@@ -185,3 +191,12 @@ async def ws_meals(
             },
         },
     )
+
+
+@websocket_api.websocket_command({vol.Required("type"): "tandoor/calendar_feed", vol.Optional("space"): str})
+@callback
+def ws_calendar_feed(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The calendar feed's addresses: from outside (Home Assistant Cloud or the external URL) and at home."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    connection.send_result(msg["id"], {"space": entry.title, "entry_id": entry.entry_id, **feed_urls(hass, entry)})

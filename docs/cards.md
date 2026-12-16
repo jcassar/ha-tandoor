@@ -39,6 +39,27 @@ by its name or keywords. A short form then asks:
 **Plan it** adds it to Tandoor's meal plan, the same as the `tandoor.add_to_meal_plan` action, and the card shows
 that day with the new meal. The sensors and the shopping list follow at their next update.
 
+### Add to my calendar
+
+The calendar button in the card's header gives the meal plan as a calendar feed: your phone's calendar subscribes
+to it and keeps it up to date, every meal at its time ([Meal times](entities.md#meal-times)), with its note,
+servings and the recipe's link.
+
+- **Subscribe on this device**: on an iPhone, iPad, Mac or with Outlook, the calendar app opens and asks to
+  subscribe.
+- **Google Calendar**: opens Google Calendar to add it, for Android phones and the web. Google reads the feed from
+  its own servers, so Home Assistant must be reachable from the internet (Home Assistant Cloud, or your own external
+  URL).
+- **Copy**: the address, for any other calendar app (look for "subscribe" or "add calendar from URL").
+
+The feed covers 30 days back and 90 ahead. Calendar apps check it on their own schedule: about every hour on an
+iPhone (Settings → Calendar → Accounts → Fetch), every few hours with Google Calendar.
+
+The address is secret, and works without signing in, as calendar apps cannot sign in to Home Assistant: keep it to
+yourself. It goes through Home Assistant Cloud when you have it, so it works away from home; without an address
+outside, it works only at home. If it gets out, make a new one: **Configure** → **New calendar feed address**. The
+old one stops working, and you subscribe again with the new one.
+
 ### The shopping list
 
 When the shopping list has something left to buy, a cart shows in the card's header with how many items. A tap

@@ -46,8 +46,9 @@ until its time has passed, then tomorrow's breakfast), for automations, or to ha
   <img width="640" alt="The meals card: a strip of days with Wednesday 16 chosen, and that day's breakfast, lunch (marked NEXT) and dinner, each with its recipe's picture, meal type, time, description and note." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_meals.png">
 </p>
 
-**🗓️ The meal plan as a calendar.** Every planned meal in Home Assistant's calendar, at its meal type's time
-(Dinner at 18:30) or all day. Any month, not just this week.
+**🗓️ The meal plan as a calendar, on your phone too.** Every planned meal in Home Assistant's calendar, at its
+meal's time (Dinner at 18:30) or all day, any month. Subscribe from your phone or Google Calendar, and the meal plan
+stays in sync there, through Home Assistant Cloud away from home.
 
 **🛒 The shopping list as a To-do list.** Tick items off from the phone, the watch or a voice assistant, and
 Tandoor knows. Add "5 lb potatoes" and Tandoor files it as 5 lb of potatoes.

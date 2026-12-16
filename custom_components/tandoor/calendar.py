@@ -1,4 +1,5 @@
-"""The meal plan as a calendar: a meal is an all-day event, or a one-hour event when its meal type has a time.
+"""The meal plan as a calendar: a meal is an all-day event, or a timed one when its meal type has a time (Tandoor's,
+else the options'), as long as the options say (an hour by default).
 
 Copyright (c) 2026 Cassar & Son Industries L.L.C.
 SPDX-License-Identifier: GPL-3.0-or-later
@@ -15,12 +16,11 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .api import TandoorError
-from .const import DOMAIN
-from .coordinator import Meal, TandoorConfigEntry, TandoorCoordinator, to_meal
+from .const import CONF_MEAL_LENGTH, DEFAULT_MEAL_LENGTH, DOMAIN
+from .coordinator import Meal, TandoorConfigEntry, TandoorCoordinator, meal_times, to_meal
 from .entity import TandoorEntity
 
 PARALLEL_UPDATES = 0
-MEAL_LENGTH = timedelta(hours=1)
 
 
 async def async_setup_entry(
@@ -41,8 +41,9 @@ def to_event(meal: Meal, coordinator: TandoorCoordinator) -> CalendarEvent:
     description = "\n".join(lines) or None
     if meal.meal_time is not None and meal.start == meal.end:
         start = datetime.combine(meal.start, meal.meal_time, dt_util.get_default_time_zone())
+        length = timedelta(minutes=coordinator.config_entry.options.get(CONF_MEAL_LENGTH, DEFAULT_MEAL_LENGTH))
         return CalendarEvent(
-            start=start, end=start + MEAL_LENGTH, summary=summary, description=description, uid=str(meal.id)
+            start=start, end=start + length, summary=summary, description=description, uid=str(meal.id)
         )
     return CalendarEvent(
         start=meal.start,
@@ -84,7 +85,8 @@ class TandoorMealPlanCalendar(TandoorEntity, CalendarEntity):
                 translation_key="request_failed",
                 translation_placeholders={"error": str(err)},
             ) from err
-        meals = sorted((m for m in (to_meal(r) for r in raw) if m is not None), key=Meal.sort_key)
+        times = meal_times(self.coordinator.config_entry)
+        meals = sorted((m for m in (to_meal(r, times) for r in raw) if m is not None), key=Meal.sort_key)
         events = [to_event(meal, self.coordinator) for meal in meals]
         return [
             event

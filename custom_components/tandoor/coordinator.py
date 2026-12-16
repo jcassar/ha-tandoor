@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
+from collections.abc import Mapping
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -18,7 +19,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .api import TandoorAuthError, TandoorClient, TandoorError
-from .const import DOMAIN, LOGGER, MEAL_PLAN_DAYS, UPDATE_INTERVAL
+from .const import CONF_MEAL_TIMES, DOMAIN, LOGGER, MEAL_PLAN_DAYS, UPDATE_INTERVAL
 
 
 def parse_day(value: Any) -> date | None:
@@ -85,8 +86,14 @@ class Meal:
         return (self.start, self.meal_type_order, self.meal_time or time.max, self.id)
 
 
-def to_meal(raw: dict[str, Any]) -> Meal | None:
-    """A meal plan entry from Tandoor's JSON, or None when it has no date."""
+def meal_times(entry: ConfigEntry) -> dict[str, str]:
+    """The times the options give the meal types that have none in Tandoor: {meal type ID: "18:30"}."""
+    return dict(entry.options.get(CONF_MEAL_TIMES) or {})
+
+
+def to_meal(raw: dict[str, Any], times: Mapping[str, str] | None = None) -> Meal | None:
+    """A meal plan entry from Tandoor's JSON, or None when it has no date. A meal type without a time in Tandoor
+    takes the one times gives it (the options), if any."""
     start = parse_day(raw.get("from_date"))
     if start is None:
         return None
@@ -101,7 +108,7 @@ def to_meal(raw: dict[str, Any]) -> Meal | None:
         end=max(end, start),
         meal_type=str(meal_type.get("name") or raw.get("meal_type_name") or ""),
         meal_type_order=int(meal_type.get("order") or 0),
-        meal_time=parse_time(meal_type.get("time")),
+        meal_time=parse_time(meal_type.get("time")) or parse_time((times or {}).get(str(meal_type.get("id")))),
         recipe_id=int(recipe["id"]) if recipe and recipe.get("id") is not None else None,
         recipe_name=(recipe.get("name") if recipe else None) or raw.get("recipe_name") or None,
         servings=float(servings) if isinstance(servings, (int, float)) else None,
@@ -238,7 +245,7 @@ class TandoorCoordinator(DataUpdateCoordinator[TandoorData]):
                 translation_placeholders={"error": str(err)},
             ) from err
         meals = sorted(
-            (meal for meal in (to_meal(raw) for raw in plans) if meal is not None),
+            (meal for meal in (to_meal(raw, meal_times(self.config_entry)) for raw in plans) if meal is not None),
             key=Meal.sort_key,
         )
         shopping = [to_item(raw) for raw in entries]

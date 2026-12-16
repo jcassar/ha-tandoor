@@ -247,6 +247,7 @@ async def test_diagnostics(
     """The diagnostics hide the token and the space's personal fields."""
     diag = await get_diagnostics_for_config_entry(hass, hass_client, loaded)
     assert diag["entry"]["api_token"] == "**REDACTED**"
+    assert diag["entry"]["feed_token"] == "**REDACTED**"  # the calendar feed's secret address
     assert diag["space"]["created_by"] == "**REDACTED**"
     assert diag["version"] == "2.7.9"
     assert diag["data"]["recipe_count"] == 42

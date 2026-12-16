@@ -13,9 +13,10 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_API_TOKEN
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_FEED_TOKEN
 from .coordinator import TandoorConfigEntry
 
-TO_REDACT = {CONF_API_TOKEN, "created_by", "message", "image", "nav_logo", "custom_space_theme"}
+TO_REDACT = {CONF_API_TOKEN, CONF_FEED_TOKEN, "created_by", "message", "image", "nav_logo", "custom_space_theme"}
 
 
 async def async_get_config_entry_diagnostics(

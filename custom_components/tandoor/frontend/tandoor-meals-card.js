@@ -16,6 +16,9 @@
  *
  * The cart in the header, when the shopping list has something left to buy, shows how many items, and opens them.
  *
+ * The calendar button gives the meal plan's calendar feed (tandoor/calendar_feed): a secret address a phone's
+ * calendar or Google Calendar subscribes to, with buttons to do it and to copy it.
+ *
  * The meals come from the integration over the websocket (tandoor/meals), three weeks at a time, with the meal types
  * and the shopping list; their pictures from Home Assistant (/api/tandoor/image/...), fetched signed in. Plain
  * JavaScript, no build step and no library.
@@ -41,6 +44,11 @@ const MEAL_ICONS = {
   close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
   search: "M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z",
   check: "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z",
+  export: "M18 14V17H14V19H18V22L22 18L18 14M20 3H19V1H17V3H7V1H5V3H4C2.9 3 2 3.9 2 5V19C2 20.1 2.9 21 4 21H12.3C12.1 20.4 12 19.7 12 19C12 18.3 12.1 17.6 12.3 17H4V8H20V12.1C20.7 12.2 21.4 12.4 22 12.7V5C22 3.9 21.1 3 20 3Z",
+  copy: "M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z",
+  phone: "M17,19H7V5H17M17,1H7C5.89,1 5,1.89 5,3V21A2,2 0 0,0 7,23H17A2,2 0 0,0 19,21V3C19,1.89 18.1,1 17,1Z",
+  open: "M14,3V5H17.59L7.76,14.83L9.17,16.24L19,6.41V10H21V3M19,19H5V5H12V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V12H19V19Z",
+  lock: "M12,17A2,2 0 0,0 14,15C14,13.89 13.1,13 12,13A2,2 0 0,0 10,15A2,2 0 0,0 12,17M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V10C4,8.89 4.9,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z",
 };
 
 /** What a recipe card's row carries when dragged (the recipe card sets it): {id, name, servings, image}. */
@@ -240,6 +248,22 @@ const MEALS_STYLE = `
   .items li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-color, #ff9800); flex: none; transform: translateY(-1px); }
   .items .from { margin-left: auto; font-size: .75rem; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
   .more { font-size: .8rem; color: var(--secondary-text-color); padding: 8px 4px; }
+  .lead { margin: 0 0 14px; font-size: .9rem; line-height: 1.45; color: var(--secondary-text-color); }
+  .feedrow { display: flex; gap: 8px; }
+  .feedrow input { flex: 1; min-width: 0; font-family: ui-monospace, Consolas, monospace !important; font-size: .78rem !important; }
+  .feedrow .btn { flex: none; border: 1px solid var(--divider-color, rgba(127,127,127,.3)); color: var(--primary-color); }
+  .subs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .subs a { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; text-decoration: none;
+    color: var(--primary-text-color); background: var(--secondary-background-color, rgba(127,127,127,.1)); transition: background .15s; }
+  .subs a:hover { background: rgba(var(--rgb-primary-color, 3, 169, 244), .14); }
+  .subs a .icon { color: var(--primary-color); flex: none; }
+  .subs b { display: block; font-size: .88rem; font-weight: 600; }
+  .subs small { display: block; font-size: .74rem; color: var(--secondary-text-color); }
+  .notes { margin-top: 16px; display: grid; gap: 8px; font-size: .8rem; line-height: 1.4; color: var(--secondary-text-color); }
+  .notes div { display: flex; gap: 8px; align-items: flex-start; }
+  .notes .icon { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+  .notes .warn { color: var(--warning-color, #ffa600); }
+  @container (max-width: 460px) { .subs { grid-template-columns: 1fr; } }
   @keyframes fade { from { opacity: 0; } }
   @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -494,6 +518,7 @@ class TandoorMealsCard extends HTMLElement {
               <button class="today" data-act="today" hidden>Today</button>
               <button class="round arrow" data-act="next" title="The day after">${micon("right")}</button>
               <button class="round add" data-act="add" title="Plan a recipe">${micon("plus")}</button>
+              <button class="round" data-act="feed" title="Add to my calendar">${micon("export")}</button>
               <button class="round cart" data-act="cart" hidden>${micon("cart")}<span class="n"></span></button>
               <button class="round" data-act="reload" title="Reload the meal plan">${micon("refresh")}</button>
             </div>
@@ -608,6 +633,67 @@ class TandoorMealsCard extends HTMLElement {
     if (this._sheet?.kind === "pick") this._renderSheet();
   }
 
+  async _openFeed() {
+    this._sheet = { kind: "feed", feed: null, error: "", copied: false };
+    this._renderSheet();
+    try {
+      const msg = { type: "tandoor/calendar_feed" };
+      if (this._config.space) msg.space = this._config.space;
+      const feed = await this._hass.connection.sendMessagePromise(msg);
+      if (this._sheet?.kind === "feed") this._sheet.feed = feed;
+    } catch (err) {
+      if (this._sheet?.kind === "feed") this._sheet.error = err?.message || String(err);
+    }
+    if (this._sheet?.kind === "feed") this._renderSheet();
+  }
+
+  async _copyFeed() {
+    const input = this.shadowRoot.querySelector('[data-in="feedurl"]');
+    if (!input) return;
+    try {
+      await navigator.clipboard.writeText(input.value); // needs https or localhost
+    } catch (err) {
+      input.select(); // plain http on the home network: the old way
+      document.execCommand("copy");
+    }
+    this._sheet.copied = true;
+    this._renderSheet();
+  }
+
+  _feedHtml() {
+    const sh = this._sheet;
+    const closeBtn = `<button class="round" data-act="close" title="Close">${micon("close")}</button>`;
+    const top = `<div class="top"><h2>Add to my calendar</h2>${closeBtn}</div>`;
+    if (sh.error) return `${top}<div class="err-line">${mesc(sh.error)}</div>`;
+    if (!sh.feed) return `${top}<div class="more">Getting the address…</div>`;
+    const url = sh.feed.external || sh.feed.internal;
+    if (!url) {
+      return `${top}<p class="lead">Home Assistant does not know its own address. Set it in Settings → System → Network, then
+        come back here.</p>`;
+    }
+    const webcal = url.replace(/^https?:/, "webcal:");
+    const google = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`;
+    const untimed = this._types.filter((t) => !t.time).map((t) => t.name);
+    return `${top}
+      <p class="lead">Your meal plan as a calendar your phone keeps up to date: every meal at its time, with its recipe.
+        Plan in Tandoor or here, and it shows there within the hour.</p>
+      <div class="feedrow"><input type="text" data-in="feedurl" readonly value="${mesc(url)}" aria-label="Calendar feed address">
+        <button class="btn" data-act="copy">${micon(sh.copied ? "check" : "copy")}${sh.copied ? "Copied" : "Copy"}</button></div>
+      <div class="subs">
+        <a href="${mesc(webcal)}">${micon("phone")}<span><b>Subscribe on this device</b><small>iPhone, iPad, Mac, Outlook</small></span></a>
+        <a href="${mesc(google)}" target="_blank" rel="noopener">${micon("open")}<span><b>Google Calendar</b><small>Android and the web</small></span></a>
+      </div>
+      <div class="notes">
+        ${sh.feed.external ? "" : `<div class="warn">${micon("alert")}<span>This address works only at home: Home Assistant has no address
+          outside (Home Assistant Cloud, or an external URL). Google Calendar cannot reach it.</span></div>`}
+        ${untimed.length ? `<div>${micon("clock")}<span>${mesc(untimed.join(", "))} ${untimed.length === 1 ? "has" : "have"} no time, so
+          ${untimed.length === 1 ? "its meals are" : "their meals are"} all-day events. Give them one in Settings → Devices &amp; services →
+          Tandoor Recipes → Configure.</span></div>` : ""}
+        <div>${micon("lock")}<span>Keep this address to yourself: anyone who has it can read your meal plan. If it gets out,
+          Configure (as above) makes a new one, and this one stops working.</span></div>
+      </div>`;
+  }
+
   _close() {
     this._sheet = null;
     this._renderSheet();
@@ -659,6 +745,7 @@ class TandoorMealsCard extends HTMLElement {
 
   _sheetHtml() {
     const sh = this._sheet;
+    if (sh.kind === "feed") return this._feedHtml();
     const closeBtn = `<button class="round" data-act="close" title="Close">${micon("close")}</button>`;
     if (sh.kind === "cart") {
       const items = this._shopping?.items || [];
@@ -705,7 +792,13 @@ class TandoorMealsCard extends HTMLElement {
     if (!this._sheet) return void (host.innerHTML = "");
     const active = this.shadowRoot.activeElement?.dataset?.in;
     const caret = this.shadowRoot.activeElement?.selectionStart;
-    host.innerHTML = `<div class="sheet-back" data-act="backdrop"><div class="sheet" role="dialog" aria-modal="true">${this._sheetHtml()}</div></div>`;
+    // Opened once (with its animation); after that only its content changes.
+    const sheet = host.querySelector(".sheet");
+    if (sheet && sheet.dataset.kind === this._sheet.kind) sheet.innerHTML = this._sheetHtml();
+    else {
+      host.innerHTML = `<div class="sheet-back" data-act="backdrop"><div class="sheet" role="dialog" aria-modal="true"
+        data-kind="${this._sheet.kind}">${this._sheetHtml()}</div></div>`;
+    }
     host.querySelectorAll("img[data-src]").forEach((img) => this._picture(img));
     const input = host.querySelector(`[data-in="${active || (focus ? "query" : "")}"]`);
     if (input) {
@@ -727,6 +820,7 @@ class TandoorMealsCard extends HTMLElement {
     if (dayBtn) return void this._go(dayBtn.dataset.day);
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "add") return void this._openPick();
+    if (act === "feed") return void this._openFeed();
     if (act === "cart") {
       this._sheet = { kind: "cart" };
       return void this._renderSheet();
@@ -744,6 +838,7 @@ class TandoorMealsCard extends HTMLElement {
     const act = actEl?.dataset.act === "backdrop" && e.target !== actEl ? undefined : actEl?.dataset.act;
     if (act === "close" || act === "backdrop") return void this._close();
     if (act === "todo") return void this._openTodo();
+    if (act === "copy") return void this._copyFeed();
     const pick = e.target.closest("[data-pick]");
     if (pick) {
       const r = (this._recipes || []).find((x) => String(x.id) === pick.dataset.pick);

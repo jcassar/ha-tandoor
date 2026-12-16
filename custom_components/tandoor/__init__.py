@@ -14,8 +14,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import TandoorAuthError, TandoorClient, TandoorError
-from .const import DOMAIN
+from .const import CONF_FEED_TOKEN, DOMAIN
 from .coordinator import TandoorConfigEntry, TandoorCoordinator, TandoorRuntime
+from .feed import TandoorFeedView, new_token
 from .frontend import async_register_frontend
 from .services import async_setup_services
 from .websocket import async_setup_websocket
@@ -29,11 +30,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
     async_setup_websocket(hass)
     await async_register_frontend(hass)
+    if getattr(hass, "http", None) is not None:  # the calendar feed, for a phone to subscribe to
+        hass.http.register_view(TandoorFeedView(hass))
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: TandoorConfigEntry) -> bool:
     """Connects to one Tandoor space."""
+    if not entry.data.get(CONF_FEED_TOKEN):  # the calendar feed's secret address, made once
+        hass.config_entries.async_update_entry(entry, data={**entry.data, CONF_FEED_TOKEN: new_token()})
     client = TandoorClient(
         async_get_clientsession(hass), entry.data[CONF_URL], entry.data[CONF_API_TOKEN]
     )

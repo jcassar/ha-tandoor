@@ -43,6 +43,22 @@
       "wrong_space": "That token or address is for another Tandoor space."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Meal times and calendar",
+        "description": "A time for each meal type that has none in Tandoor ({count}): the calendar, the phone calendar feed, the meals card and the sensors then place its meals at that time. Leave a time empty to keep that meal type's meals all day. Meal types with their time in Tandoor keep it: {timed}.",
+        "data": {
+          "meal_length": "Meal length",
+          "new_feed_address": "New calendar feed address"
+        },
+        "data_description": {
+          "meal_length": "How long a meal lasts in the calendar.",
+          "new_feed_address": "Makes a new secret address for the phone calendar feed. The old one stops working: subscribe again with the new one (the meals card's Add to my calendar)."
+        }
+      }
+    }
+  },
   "entity": {
     "calendar": {
       "meal_plan": {
