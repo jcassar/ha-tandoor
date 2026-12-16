@@ -45,87 +45,247 @@
   },
   "entity": {
     "calendar": {
-      "meal_plan": { "name": "Meal plan" }
+      "meal_plan": {
+        "name": "Meal plan"
+      }
     },
     "sensor": {
-      "recipes": { "name": "Recipes", "unit_of_measurement": "recipes" },
-      "meals_today": { "name": "Meals today", "unit_of_measurement": "meals" },
-      "next_meal": { "name": "Next meal" },
-      "shopping_list": { "name": "Shopping list", "unit_of_measurement": "items" }
+      "recipes": {
+        "name": "Recipes",
+        "unit_of_measurement": "recipes"
+      },
+      "meals_today": {
+        "name": "Meals today",
+        "unit_of_measurement": "meals"
+      },
+      "next_meal": {
+        "name": "Next meal"
+      },
+      "shopping_list": {
+        "name": "Shopping list",
+        "unit_of_measurement": "items"
+      }
     },
     "todo": {
-      "shopping": { "name": "Shopping list" }
+      "shopping": {
+        "name": "Shopping list"
+      }
     }
   },
   "exceptions": {
-    "auth_failed": { "message": "Tandoor refused the API token." },
-    "cannot_connect": { "message": "Could not reach Tandoor: {error}" },
-    "update_failed": { "message": "Could not read Tandoor: {error}" },
-    "request_failed": { "message": "Tandoor refused the request: {error}" },
-    "item_not_found": { "message": "That shopping list entry is no longer on the list." },
-    "entry_not_found": { "message": "No Tandoor space is set up with that ID." },
-    "entry_required": { "message": "More than one Tandoor space is set up: choose one (config_entry_id)." },
-    "entry_not_loaded": { "message": "That Tandoor space is not loaded." },
-    "nothing_to_import": { "message": "Give a url, html, json, or a name with ingredients and steps." },
-    "name_required": { "message": "A recipe given as ingredients and steps needs a name." },
-    "no_recipe_found": { "message": "No recipe found: no schema.org markup, and no Ingredients or Directions heading." },
-    "recipe_or_title": { "message": "Give a recipe_id or a title." },
-    "recipe_or_items": { "message": "Give a recipe_id or items." },
-    "no_meal_type": { "message": "Tandoor has no meal type yet. Add one in Tandoor (Meal plan > Meal types)." },
-    "unknown_meal_type": { "message": "No meal type {meal_type}. Tandoor has: {known}." }
+    "auth_failed": {
+      "message": "Tandoor refused the API token."
+    },
+    "cannot_connect": {
+      "message": "Could not reach Tandoor: {error}"
+    },
+    "update_failed": {
+      "message": "Could not read Tandoor: {error}"
+    },
+    "request_failed": {
+      "message": "Tandoor refused the request: {error}"
+    },
+    "item_not_found": {
+      "message": "That shopping list entry is no longer on the list."
+    },
+    "entry_not_found": {
+      "message": "No Tandoor space is set up with that ID."
+    },
+    "entry_required": {
+      "message": "More than one Tandoor space is set up: choose one (config_entry_id)."
+    },
+    "entry_not_loaded": {
+      "message": "That Tandoor space is not loaded."
+    },
+    "nothing_to_import": {
+      "message": "Give a url, html, json, or a name with ingredients and steps."
+    },
+    "name_required": {
+      "message": "A recipe given as ingredients and steps needs a name."
+    },
+    "no_recipe_found": {
+      "message": "No recipe found: no schema.org markup, and no Ingredients or Directions heading."
+    },
+    "recipe_or_title": {
+      "message": "Give a recipe_id or a title."
+    },
+    "recipe_or_items": {
+      "message": "Give a recipe_id or items."
+    },
+    "no_meal_type": {
+      "message": "Tandoor has no meal type yet. Add one in Tandoor (Meal plan > Meal types)."
+    },
+    "unknown_meal_type": {
+      "message": "No meal type {meal_type}. Tandoor has: {known}."
+    },
+    "recipe_or_name": {
+      "message": "Give a recipe_id or a name."
+    },
+    "recipe_not_found": {
+      "message": "No recipe {name} in Tandoor."
+    }
   },
   "services": {
     "import_recipe": {
       "name": "Import recipe",
       "description": "Adds a recipe to Tandoor from a web page, HTML (such as a Joomla article), schema.org Recipe JSON, or a name with ingredients and steps. Returns the recipe's ID and link.",
       "fields": {
-        "config_entry_id": { "name": "Tandoor space", "description": "Needed only when more than one is set up." },
-        "url": { "name": "URL", "description": "A recipe's web page. Tandoor reads it." },
-        "html": { "name": "HTML", "description": "A page's HTML. Read for schema.org markup, else under Ingredients and Directions headings." },
-        "json": { "name": "JSON", "description": "A schema.org Recipe object." },
-        "name": { "name": "Name", "description": "The recipe's name (it replaces the one found)." },
-        "description": { "name": "Description", "description": "Used when none is found." },
-        "ingredients": { "name": "Ingredients", "description": "One per line, as you would write them: 2 cups flour." },
-        "steps": { "name": "Steps", "description": "The directions, one step per item." },
-        "servings": { "name": "Servings", "description": "How many it serves." },
-        "image_url": { "name": "Picture URL", "description": "A picture Tandoor downloads for the recipe." },
-        "source_url": { "name": "Source URL", "description": "Where the recipe comes from (a Joomla article's link, say). Also the base for the HTML's pictures." },
-        "keywords": { "name": "Keywords", "description": "Keywords added to the recipe." },
-        "skip_duplicates": { "name": "Skip duplicates", "description": "When Tandoor already has the recipe, return it instead of adding another." }
+        "config_entry_id": {
+          "name": "Tandoor space",
+          "description": "Needed only when more than one is set up."
+        },
+        "url": {
+          "name": "URL",
+          "description": "A recipe's web page. Tandoor reads it."
+        },
+        "html": {
+          "name": "HTML",
+          "description": "A page's HTML. Read for schema.org markup, else under Ingredients and Directions headings."
+        },
+        "json": {
+          "name": "JSON",
+          "description": "A schema.org Recipe object."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The recipe's name (it replaces the one found)."
+        },
+        "description": {
+          "name": "Description",
+          "description": "Used when none is found."
+        },
+        "ingredients": {
+          "name": "Ingredients",
+          "description": "One per line, as you would write them: 2 cups flour."
+        },
+        "steps": {
+          "name": "Steps",
+          "description": "The directions, one step per item."
+        },
+        "servings": {
+          "name": "Servings",
+          "description": "How many it serves."
+        },
+        "image_url": {
+          "name": "Picture URL",
+          "description": "A picture Tandoor downloads for the recipe."
+        },
+        "source_url": {
+          "name": "Source URL",
+          "description": "Where the recipe comes from (a Joomla article's link, say). Also the base for the HTML's pictures."
+        },
+        "keywords": {
+          "name": "Keywords",
+          "description": "Keywords added to the recipe."
+        },
+        "skip_duplicates": {
+          "name": "Skip duplicates",
+          "description": "When Tandoor already has the recipe, return it instead of adding another."
+        }
       }
     },
     "add_to_meal_plan": {
       "name": "Add to meal plan",
       "description": "Plans a recipe (or a titled meal) on a day.",
       "fields": {
-        "config_entry_id": { "name": "Tandoor space", "description": "Needed only when more than one is set up." },
-        "recipe_id": { "name": "Recipe ID", "description": "The recipe to cook." },
-        "title": { "name": "Title", "description": "A title, for a meal without a recipe or to show instead of its name." },
-        "date": { "name": "Date", "description": "The day (today when left out)." },
-        "to_date": { "name": "To date", "description": "The last day, for a meal over several days." },
-        "meal_type": { "name": "Meal type", "description": "Breakfast, Lunch, Dinner ...: a meal type's name in Tandoor (the first one when left out)." },
-        "servings": { "name": "Servings", "description": "The recipe's own servings when left out." },
-        "note": { "name": "Note", "description": "A note on the meal." },
-        "add_to_shopping_list": { "name": "Add to shopping list", "description": "Put the recipe's ingredients on the shopping list too." }
+        "config_entry_id": {
+          "name": "Tandoor space",
+          "description": "Needed only when more than one is set up."
+        },
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "The recipe to cook."
+        },
+        "title": {
+          "name": "Title",
+          "description": "A title, for a meal without a recipe or to show instead of its name."
+        },
+        "date": {
+          "name": "Date",
+          "description": "The day (today when left out)."
+        },
+        "to_date": {
+          "name": "To date",
+          "description": "The last day, for a meal over several days."
+        },
+        "meal_type": {
+          "name": "Meal type",
+          "description": "Breakfast, Lunch, Dinner ...: a meal type's name in Tandoor (the first one when left out)."
+        },
+        "servings": {
+          "name": "Servings",
+          "description": "The recipe's own servings when left out."
+        },
+        "note": {
+          "name": "Note",
+          "description": "A note on the meal."
+        },
+        "add_to_shopping_list": {
+          "name": "Add to shopping list",
+          "description": "Put the recipe's ingredients on the shopping list too."
+        }
       }
     },
     "add_to_shopping_list": {
       "name": "Add to shopping list",
       "description": "Puts a recipe's ingredients, or items, on the shopping list.",
       "fields": {
-        "config_entry_id": { "name": "Tandoor space", "description": "Needed only when more than one is set up." },
-        "recipe_id": { "name": "Recipe ID", "description": "A recipe whose ingredients to add." },
-        "servings": { "name": "Servings", "description": "For the recipe (its own servings when left out)." },
-        "items": { "name": "Items", "description": "Things to buy, as you would write them: 2 kg potatoes." }
+        "config_entry_id": {
+          "name": "Tandoor space",
+          "description": "Needed only when more than one is set up."
+        },
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "A recipe whose ingredients to add."
+        },
+        "servings": {
+          "name": "Servings",
+          "description": "For the recipe (its own servings when left out)."
+        },
+        "items": {
+          "name": "Items",
+          "description": "Things to buy, as you would write them: 2 kg potatoes."
+        }
+      }
+    },
+    "get_recipe": {
+      "name": "Get recipe",
+      "description": "Reads a recipe, by ID or name: its ingredients, steps, picture and links, and its whole text as an article's HTML, ready for joomla.create_article.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Tandoor space",
+          "description": "Needed only when more than one is set up."
+        },
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "The recipe's ID (in its address in Tandoor: /recipe/14)."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Or the recipe's name: the exact name, else the first recipe found."
+        },
+        "include_image": {
+          "name": "Include picture",
+          "description": "Put the recipe's picture at the top of the HTML."
+        }
       }
     },
     "get_recipes": {
       "name": "Find recipes",
       "description": "Searches Tandoor's recipes; returns their IDs, names and links.",
       "fields": {
-        "config_entry_id": { "name": "Tandoor space", "description": "Needed only when more than one is set up." },
-        "query": { "name": "Search", "description": "Words to look for (every recipe when left out)." },
-        "limit": { "name": "Limit", "description": "How many recipes at most." }
+        "config_entry_id": {
+          "name": "Tandoor space",
+          "description": "Needed only when more than one is set up."
+        },
+        "query": {
+          "name": "Search",
+          "description": "Words to look for (every recipe when left out)."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "How many recipes at most."
+        }
       }
     }
   }

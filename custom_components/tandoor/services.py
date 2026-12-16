@@ -31,12 +31,20 @@ from homeassistant.util import dt as dt_util
 from .api import TandoorClient, TandoorError, TandoorResponseError
 from .const import ATTR_CONFIG_ENTRY_ID, DOMAIN, LOGGER
 from .coordinator import TandoorConfigEntry, to_meal
-from .recipe import build_schema, html_to_schema, ingredient_count, to_recipe_payload
+from .recipe import (
+    build_schema,
+    html_to_schema,
+    ingredient_count,
+    recipe_summary,
+    recipe_to_html,
+    to_recipe_payload,
+)
 
 SERVICE_IMPORT_RECIPE = "import_recipe"
 SERVICE_ADD_TO_MEAL_PLAN = "add_to_meal_plan"
 SERVICE_ADD_TO_SHOPPING_LIST = "add_to_shopping_list"
 SERVICE_GET_RECIPES = "get_recipes"
+SERVICE_GET_RECIPE = "get_recipe"
 
 ENTRY = {vol.Optional(ATTR_CONFIG_ENTRY_ID): cv.string}
 
@@ -94,6 +102,16 @@ GET_RECIPES_SCHEMA = vol.Schema(
         **ENTRY,
         vol.Optional("query"): cv.string,
         vol.Optional("limit", default=10): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+    }
+)
+
+
+GET_RECIPE_SCHEMA = vol.Schema(
+    {
+        **ENTRY,
+        vol.Optional("recipe_id"): vol.All(vol.Coerce(int), vol.Range(min=1)),
+        vol.Optional("name"): cv.string,
+        vol.Optional("include_image", default=True): cv.boolean,
     }
 )
 
@@ -337,6 +355,39 @@ async def get_recipes(client: TandoorClient, data: dict[str, Any]) -> dict[str, 
     }
 
 
+async def get_recipe(client: TandoorClient, data: dict[str, Any]) -> dict[str, Any]:
+    """One recipe, by ID or by name: its fields, and its whole text as an article's HTML (for Joomla, say)."""
+    recipe_id = data.get("recipe_id")
+    if not recipe_id:
+        name = (data.get("name") or "").strip()
+        if not name:
+            _invalid("recipe_or_name")
+        found = await client.async_search_recipes(name, 25)
+        exact = [r for r in found if str(r.get("name") or "").strip().casefold() == name.casefold()]
+        match = (exact or found or [None])[0]
+        if match is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="recipe_not_found",
+                translation_placeholders={"name": name},
+            )
+        recipe_id = int(match["id"])
+    try:
+        recipe = await client.async_get_recipe(recipe_id)
+    except TandoorResponseError as err:
+        if err.status == 404:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="recipe_not_found",
+                translation_placeholders={"name": str(recipe_id)},
+            ) from err
+        raise
+    url = client.recipe_url(int(recipe["id"]))
+    out = recipe_summary(recipe, url=url)
+    out["html"] = recipe_to_html(recipe, url=url, image=data.get("include_image", True))
+    return out
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Registers the actions."""
@@ -376,6 +427,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
         handler(add_to_shopping_list, True),
         schema=SHOPPING_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_RECIPE,
+        handler(get_recipe, False),
+        schema=GET_RECIPE_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,

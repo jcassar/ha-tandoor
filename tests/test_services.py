@@ -374,3 +374,35 @@ async def test_two_spaces_need_a_choice(
     with pytest.raises(ServiceValidationError) as err:
         await act(hass, "get_recipes", {})
     assert err.value.translation_key == "entry_required"
+
+
+async def test_get_recipe(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, setup_integration: MockConfigEntry
+) -> None:
+    """A recipe by ID or by name, with its article HTML; unknown ones refused."""
+    result = await act(hass, "get_recipe", {"recipe_id": 7})
+    assert result["name"] == "Lasagna" and result["url"] == f"{URL}/recipe/7"
+    assert result["html"].startswith("<p><img ")
+    assert result["ingredients"][0] == "500 g ground beef"
+    result = await act(hass, "get_recipe", {"name": "LASAGNA", "include_image": False})
+    assert result["recipe_id"] == 7 and "<img" not in result["html"]
+    result = await act(hass, "get_recipe", {"name": "lasag"})  # no exact match: the first found
+    assert result["recipe_id"] == 7
+
+    with pytest.raises(ServiceValidationError) as err:
+        await act(hass, "get_recipe", {})
+    assert err.value.translation_key == "recipe_or_name"
+    aioclient_mock.get(f"{API}/recipe/99/", status=404, json={"detail": "Not found."})
+    with pytest.raises(ServiceValidationError) as err:
+        await act(hass, "get_recipe", {"recipe_id": 99})
+    assert err.value.translation_key == "recipe_not_found"
+    aioclient_mock.get(f"{API}/recipe/98/", status=500)
+    with pytest.raises(HomeAssistantError):
+        await act(hass, "get_recipe", {"recipe_id": 98})
+    aioclient_mock.clear_requests()
+    mock_tandoor(aioclient_mock)
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{API}/recipe/", json={"count": 0, "results": []})
+    with pytest.raises(ServiceValidationError) as err:
+        await act(hass, "get_recipe", {"name": "Nothing"})
+    assert err.value.translation_key == "recipe_not_found"

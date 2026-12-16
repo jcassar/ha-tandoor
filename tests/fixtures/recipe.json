@@ -1,1 +1,97 @@
-{"id": 7, "name": "Lasagna", "description": "Layers of pasta, sauce and cheese", "servings": 6, "steps": [{"id": 1, "instruction": "Layer and bake.", "ingredients": []}], "keywords": []}
+{
+ "id": 7,
+ "name": "Lasagna",
+ "description": "Layers of pasta, sauce & cheese",
+ "servings": 6,
+ "servings_text": "servings",
+ "working_time": 30,
+ "waiting_time": 75,
+ "source_url": "https://recipes.example/lasagna",
+ "image": "http://tandoor.test/media/recipes/lasagna.jpg",
+ "keywords": [
+  {
+   "id": 1,
+   "label": "Dinner",
+   "name": "dinner"
+  },
+  {
+   "id": 2,
+   "name": "italian"
+  }
+ ],
+ "steps": [
+  {
+   "id": 1,
+   "name": "",
+   "instruction": "Brown the beef.",
+   "instructions_markdown": "<p>Brown the beef.</p>",
+   "ingredients": [
+    {
+     "food": {
+      "name": "ground beef"
+     },
+     "unit": {
+      "name": "g"
+     },
+     "amount": 500,
+     "note": "",
+     "is_header": false,
+     "no_amount": false
+    },
+    {
+     "food": null,
+     "unit": null,
+     "amount": 0,
+     "note": "",
+     "is_header": true,
+     "no_amount": true,
+     "original_text": "For the sauce"
+    },
+    {
+     "food": {
+      "name": "tomatoes"
+     },
+     "unit": {
+      "name": "can"
+     },
+     "amount": 1.5,
+     "note": "crushed",
+     "is_header": false,
+     "no_amount": false
+    },
+    {
+     "food": {
+      "name": "salt"
+     },
+     "unit": null,
+     "amount": 0,
+     "note": "to taste",
+     "is_header": false,
+     "no_amount": true
+    },
+    {
+     "food": null,
+     "unit": null,
+     "amount": 0,
+     "note": "",
+     "is_header": false,
+     "no_amount": true
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Bake",
+   "instruction": "Layer <it>\nand bake.",
+   "instructions_markdown": "",
+   "ingredients": []
+  },
+  {
+   "id": 3,
+   "name": "",
+   "instruction": "",
+   "instructions_markdown": "",
+   "ingredients": []
+  }
+ ]
+}

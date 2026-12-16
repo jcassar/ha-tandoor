@@ -12,6 +12,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 from __future__ import annotations
 
+from html import escape
 from html.parser import HTMLParser
 import re
 from typing import Any
@@ -33,7 +34,7 @@ STEPS_RE = re.compile(
 END_RE = re.compile(r"\b(notes?|tips?|nutrition|variations?|storage|serving suggestions?)\b", re.I)
 SERVINGS_RE = re.compile(r"\b(?:serves|servings?|yield|makes|portions?)\s*:?\s*(\d+)", re.I)
 TIME_RE = re.compile(
-    r"\b(prep(?:aration)?|cook(?:ing)?|baking|total)\s*(?:time\s*:?|:)\s*"
+    r"\b(prep(?:aration)?|cook(?:ing)?|baking|waiting|total)\s*(?:time\s*:?|:)\s*"
     r"(?:(\d+)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*m(?:in(?:utes?|s)?)?)?",
     re.I,
 )
@@ -172,6 +173,8 @@ def html_to_schema(
             # A paragraph of several lines under Ingredients, without a list, is one ingredient per line.
             ingredients.append(text.lstrip("-•*· ").strip())
         elif section == "steps":
+            if re.match(r"(source:|this recipe in tandoor)", text, re.I):
+                continue  # the links recipe_to_html puts after the steps
             step = _strip_number(text)
             if step:
                 steps.append(step)
@@ -325,3 +328,139 @@ def to_recipe_payload(
     if url:
         payload["source_url"] = str(url)[:SOURCE_URL_MAX]
     return payload
+
+
+# ---- from Tandoor: a recipe as an article ------------------------------------------------------------------------
+
+FRACTIONS = {0.125: "1/8", 0.25: "1/4", 1 / 3: "1/3", 0.5: "1/2", 2 / 3: "2/3", 0.75: "3/4"}
+
+
+def format_quantity(amount: Any) -> str:
+    """1.5 -> "1 1/2", 0.25 -> "1/4", 2.0 -> "2", 0.3 -> "0.3"; nothing for zero or none."""
+    try:
+        value = float(amount)
+    except (TypeError, ValueError):
+        return ""
+    if value <= 0:
+        return ""
+    whole = int(value)
+    rest = value - whole
+    if rest < 0.01:
+        return str(whole)
+    for frac, text in FRACTIONS.items():
+        if abs(rest - frac) < 0.01:
+            return f"{whole} {text}" if whole else text
+    return f"{value:g}"
+
+
+def ingredient_line(ing: dict[str, Any]) -> str:
+    """"2 cups flour, sifted", as a cook writes it."""
+    food = ing.get("food") if isinstance(ing.get("food"), dict) else {}
+    unit = ing.get("unit") if isinstance(ing.get("unit"), dict) else {}
+    amount = "" if ing.get("no_amount") else format_quantity(ing.get("amount"))
+    name = str(food.get("name") or "").strip() or str(ing.get("original_text") or "").strip()
+    line = " ".join(part for part in (amount, str(unit.get("name") or "").strip(), name) if part)
+    note = str(ing.get("note") or "").strip()
+    return f"{line}, {note}" if note and line else (line or note)
+
+
+def _minutes_text(minutes: Any) -> str:
+    total = int(minutes or 0)
+    hours, mins = divmod(total, 60)
+    if hours and mins:
+        return f"{hours} h {mins} min"
+    return f"{hours} h" if hours else f"{mins} min"
+
+
+def recipe_summary(recipe: dict[str, Any], *, url: str) -> dict[str, Any]:
+    """A Tandoor recipe as plain fields: ingredients as lines, steps as text."""
+    ingredients: list[str] = []
+    steps: list[str] = []
+    for step in recipe.get("steps") or []:
+        for ing in step.get("ingredients") or []:
+            line = ingredient_line(ing)
+            if line:
+                ingredients.append(line)
+        text = str(step.get("instruction") or "").strip()
+        if text:
+            steps.append(text)
+    keywords = [
+        str(k.get("label") or k.get("name"))
+        for k in recipe.get("keywords") or []
+        if isinstance(k, dict) and (k.get("label") or k.get("name"))
+    ]
+    return {
+        "recipe_id": recipe.get("id"),
+        "name": str(recipe.get("name") or ""),
+        "description": str(recipe.get("description") or ""),
+        "url": url,
+        "source_url": recipe.get("source_url") or None,
+        "image_url": recipe.get("image") or None,
+        "servings": recipe.get("servings"),
+        "servings_text": recipe.get("servings_text") or "",
+        "working_time": int(recipe.get("working_time") or 0),
+        "waiting_time": int(recipe.get("waiting_time") or 0),
+        "keywords": keywords,
+        "ingredients": ingredients,
+        "steps": steps,
+    }
+
+
+def recipe_to_html(recipe: dict[str, Any], *, url: str, image: bool = True) -> str:
+    """The recipe as an article's HTML: picture, description, servings and times, then the ingredients under an
+    "Ingredients" heading and the steps under "Directions" (the headings import_recipe reads back), the source,
+    and a link to the recipe in Tandoor."""
+    name = escape(str(recipe.get("name") or ""))
+    parts: list[str] = []
+    if image and recipe.get("image"):
+        parts.append(f'<p><img src="{escape(str(recipe["image"]), quote=True)}" alt="{name}"></p>')
+    if recipe.get("description"):
+        parts.append(f"<p>{escape(str(recipe['description']))}</p>")
+    facts: list[str] = []
+    servings = recipe.get("servings")
+    if servings:
+        text = str(recipe.get("servings_text") or "").strip()
+        if text.casefold() in ("serving", "servings", "portion", "portions"):
+            text = ""
+        facts.append(f"Serves {format_quantity(servings)}" + (f" ({escape(text)})" if text else ""))
+    if recipe.get("working_time"):
+        facts.append(f"Prep time: {_minutes_text(recipe['working_time'])}")
+    if recipe.get("waiting_time"):
+        facts.append(f"Waiting time: {_minutes_text(recipe['waiting_time'])}")
+    if facts:
+        parts.append("<p>" + "<br>".join(facts) + "</p>")
+
+    items: list[str] = []
+    for step in recipe.get("steps") or []:
+        for ing in step.get("ingredients") or []:
+            line = ingredient_line(ing)
+            if not line:
+                continue
+            if ing.get("is_header"):
+                items.append(f"<li><strong>{escape(line)}</strong></li>")
+            else:
+                items.append(f"<li>{escape(line)}</li>")
+    if items:
+        parts.append("<h3>Ingredients</h3>\n<ul>\n" + "\n".join(items) + "\n</ul>")
+
+    steps: list[str] = []
+    for step in recipe.get("steps") or []:
+        # Tandoor's own rendering of the step's Markdown (sanitized by Tandoor), else the plain text.
+        body = str(step.get("instructions_markdown") or "").strip()
+        if not body:
+            text = str(step.get("instruction") or "").strip()
+            body = escape(text).replace("\n", "<br>") if text else ""
+        if not body:
+            continue
+        title = str(step.get("name") or "").strip()
+        steps.append(f"<li>{f'<strong>{escape(title)}</strong> ' if title else ''}{body}</li>")
+    if steps:
+        parts.append("<h3>Directions</h3>\n<ol>\n" + "\n".join(steps) + "\n</ol>")
+
+    links: list[str] = []
+    if recipe.get("source_url"):
+        source = escape(str(recipe["source_url"]), quote=True)
+        links.append(f'Source: <a href="{source}">{source}</a>')
+    links.append(f'<a href="{escape(url, quote=True)}">This recipe in Tandoor</a>')
+    parts.append("<p>" + "<br>".join(links) + "</p>")
+    return "\n".join(parts)

@@ -22,7 +22,7 @@ Talks straight to your own Tandoor. No cloud, no YAML.
 
 - It's 5 pm and nobody remembers what the meal plan said.
 - The shopping list is in Tandoor, but at the store you open the phone's list, and it's not there.
-- Grandma's lasagna is an article on the family site. Getting it into Tandoor means typing it all again.
+- The family wants the recipes on the family site. Copying them from Tandoor means typing them all again.
 
 ## What you get
 
@@ -43,9 +43,10 @@ site, is read by its **Ingredients** and **Directions** headings. The picture co
 has is not added twice.
 [Actions](https://github.com/jcassar/ha-tandoor/blob/main/docs/actions.md)
 
-**📰 From your Joomla site to Tandoor.** With the [Joomla integration](https://github.com/jcassar/ha-joomla), one
-script sends an article to Tandoor, or every new article in your Recipes category as it is published.
-[Joomla to Tandoor](https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md)
+**📰 Your recipes on your Joomla site.** With the [Joomla integration](https://github.com/jcassar/ha-joomla), one
+script turns a Tandoor recipe into an article: picture, ingredients, numbered directions, and a link back to
+Tandoor. And the other way: an article with Ingredients and Directions headings into Tandoor.
+[Tandoor and Joomla](https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md)
 
 **🧑‍🍳 Plan and shop from automations.** Put a recipe on the meal plan, its ingredients on the shopping list, or
 find recipes by name, all from automations, scripts and the voice assistant.
@@ -80,7 +81,7 @@ Done. Your Tandoor space is in Settings → Devices & services → Tandoor Recip
   covers the usual suspects; for the rest, [open an issue](https://github.com/jcassar/ha-tandoor/issues).
 - **Documentation:** [entities](https://github.com/jcassar/ha-tandoor/blob/main/docs/entities.md),
   [actions](https://github.com/jcassar/ha-tandoor/blob/main/docs/actions.md),
-  [Joomla to Tandoor](https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md),
+  [Tandoor and Joomla](https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md),
   [installation](https://github.com/jcassar/ha-tandoor/blob/main/docs/installation.md),
   [troubleshooting](https://github.com/jcassar/ha-tandoor/blob/main/docs/troubleshooting.md).
 - **Privacy:** the diagnostics download leaves out the token and the space owner's details.

@@ -6,10 +6,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 from __future__ import annotations
 
+import pytest
+
 from custom_components.tandoor.recipe import (
     build_schema,
+    format_quantity,
     html_to_schema,
     ingredient_count,
+    recipe_summary,
+    recipe_to_html,
     to_recipe_payload,
 )
 
@@ -147,3 +152,56 @@ def test_payload_defaults() -> None:
     assert ing["food"] == {"name": "carrot"} and ing["amount"] == 0.0
     assert to_recipe_payload({})["name"] == "Recipe"
     assert "source_url" not in to_recipe_payload({})
+
+
+@pytest.mark.parametrize(
+    ("amount", "text"),
+    [(2, "2"), (2.0, "2"), (0.25, "1/4"), (1.5, "1 1/2"), (0.333, "1/3"), (0.3, "0.3"), (0, ""), (None, ""), ("x", "")],
+)
+def test_format_quantity(amount: object, text: str) -> None:
+    assert format_quantity(amount) == text
+
+
+def test_recipe_to_html_and_summary() -> None:
+    """A Tandoor recipe as an article: picture, facts, ingredients and directions under their headings, links;
+    and the HTML read back by import_recipe's reader."""
+    recipe = load("recipe.json")
+    url = "http://tandoor.test/recipe/7"
+    html = recipe_to_html(recipe, url=url)
+    assert html.startswith('<p><img src="http://tandoor.test/media/recipes/lasagna.jpg" alt="Lasagna"></p>')
+    assert "<p>Layers of pasta, sauce &amp; cheese</p>" in html
+    assert "<p>Serves 6<br>Prep time: 30 min<br>Waiting time: 1 h 15 min</p>" in html
+    assert "<li>500 g ground beef</li>" in html
+    assert "<li><strong>For the sauce</strong></li>" in html
+    assert "<li>1 1/2 can tomatoes, crushed</li>" in html
+    assert "<li>salt, to taste</li>" in html
+    assert "<li><p>Brown the beef.</p></li>" in html
+    assert "<li><strong>Bake</strong> Layer &lt;it&gt;<br>and bake.</li>" in html
+    assert 'Source: <a href="https://recipes.example/lasagna">' in html
+    assert f'<a href="{url}">This recipe in Tandoor</a>' in html
+    assert "<img" not in recipe_to_html(recipe, url=url, image=False)
+
+    schema = html_to_schema(html, name="Lasagna")
+    assert schema["recipeIngredient"][0] == "500 g ground beef"
+    assert [s["text"] for s in schema["recipeInstructions"]] == ["Brown the beef.", "Bake Layer <it>", "and bake."]
+    assert schema["recipeYield"] == "6" and schema["prepTime"] == "PT30M" and schema["cookTime"] == "PT75M"
+
+    summary = recipe_summary(recipe, url=url)
+    assert summary["ingredients"] == [
+        "500 g ground beef", "For the sauce", "1 1/2 can tomatoes, crushed", "salt, to taste"
+    ]
+    assert summary["steps"] == ["Brown the beef.", "Layer <it>\nand bake."]
+    assert summary["keywords"] == ["Dinner", "italian"]
+    assert summary["image_url"] == "http://tandoor.test/media/recipes/lasagna.jpg"
+
+
+def test_recipe_to_html_minimal() -> None:
+    """A recipe with nothing but a name and a step with an odd serving text."""
+    html = recipe_to_html(
+        {"name": "Tea", "servings": 2, "servings_text": "cups", "waiting_time": 5, "steps": [{"instruction": "Steep."}]},
+        url="http://t/recipe/1",
+    )
+    assert "<p>Serves 2 (cups)<br>Waiting time: 5 min</p>" in html
+    assert "<h3>Ingredients</h3>" not in html
+    assert "Source:" not in html
+    assert recipe_to_html({"working_time": 120}, url="u").count("Prep time: 2 h") == 1

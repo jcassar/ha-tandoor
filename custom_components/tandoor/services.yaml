@@ -129,6 +129,27 @@ add_to_shopping_list:
         text:
           multiple: true
 
+get_recipe:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: tandoor
+    recipe_id:
+      selector:
+        number:
+          min: 1
+          max: 100000000
+          mode: box
+    name:
+      example: "Algerian Couscous"
+      selector:
+        text:
+    include_image:
+      default: true
+      selector:
+        boolean:
+
 get_recipes:
   fields:
     config_entry_id:
