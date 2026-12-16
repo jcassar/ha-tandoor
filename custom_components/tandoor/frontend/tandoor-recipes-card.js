@@ -70,6 +70,9 @@ function when(value) {
   return Date.parse(/^\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?$/.test(v) ? `${v.replace(" ", "T")}Z` : v);
 }
 
+/** The integration's logo, served by Home Assistant (frontend.py). */
+const LOGO = "/tandoor/logo.png";
+
 const NOTE = /Tandoor recipe (\d+)(?:\s*·\s*(\S+))?/;
 
 const FILTERS = [
@@ -91,10 +94,9 @@ const STYLE = `
   button:disabled { cursor: default; }
 
   header { display: flex; align-items: center; gap: 14px; padding: 18px 18px 12px; }
-  .badge { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: none; color: #fff;
-    background: linear-gradient(135deg, var(--primary-color), var(--accent-color, var(--primary-color)));
-    box-shadow: 0 4px 12px rgba(0, 0, 0, .15); }
-  .badge .icon { width: 24px; height: 24px; }
+  .badge { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; flex: none;
+    background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .14); overflow: hidden; }
+  .badge img { width: 40px; height: 40px; display: block; }
   .titles { flex: 1; min-width: 0; }
   h1 { margin: 0; font-size: 1.15rem; font-weight: 600; line-height: 1.3; color: var(--primary-text-color); }
   .sub { font-size: .85rem; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -479,7 +481,7 @@ class TandoorRecipesCard extends HTMLElement {
       root.innerHTML = `<style>${STYLE}</style>
         <ha-card>
           <header>
-            <div class="badge">${icon("dish")}</div>
+            <div class="badge"><img src="${LOGO}" alt=""></div>
             <div class="titles"><h1></h1><div class="sub"></div></div>
             <button class="round" data-act="reload" title="Reload the recipes">${icon("refresh")}</button>
           </header>
@@ -494,7 +496,7 @@ class TandoorRecipesCard extends HTMLElement {
           <div class="list"></div>
           <footer>
             <div class="progress"></div>
-            <button class="toggle" data-act="publish" role="switch"><span class="switch"></span><span class="label">Publish now<span class="hint">Off: waits unpublished in Joomla</span></span></button>
+            <button class="toggle" data-act="publish" role="switch"><span class="switch"></span><span class="label">Publish now<span class="hint"></span></span></button>
             <span class="spacer"></span>
             <button class="push" data-act="push"></button>
           </footer>
@@ -576,6 +578,7 @@ class TandoorRecipesCard extends HTMLElement {
     const toggle = root.querySelector(".toggle");
     toggle.classList.toggle("on", this._publish);
     toggle.setAttribute("aria-checked", String(this._publish));
+    toggle.querySelector(".hint").textContent = this._publish ? "On: visitors see it at once" : "Off: waits unpublished in Joomla";
     toggle.disabled = this._busy;
     const push = root.querySelector(".push");
     const n = this._selected.size;

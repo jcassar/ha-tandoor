@@ -171,6 +171,8 @@ async def test_card_registration(hass: HomeAssistant) -> None:
         await async_register_frontend(hass)
     assert add_js.call_args[0][1].startswith("/tandoor/tandoor-recipes-card.js?v=")
     assert any(isinstance(item, TandoorImageView) for item in registered)
+    served = {item.url_path: item.path for item in registered if hasattr(item, "url_path")}
+    assert served["/tandoor/logo.png"].endswith("icon@2x.png")
 
 
 async def test_card_not_registered_without_frontend(hass: HomeAssistant) -> None:
