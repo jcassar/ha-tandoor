@@ -17,7 +17,7 @@
  * on Joomla, on Joomla (published or not, with the article's number), or changed in Tandoor since it was sent. An
  * article is a recipe's by its note ("Tandoor recipe 14 · <when the recipe last changed>", which the script writes)
  * or else by its alias; without that time in the note, by the article's creation date. Filters above the list show
- * the recipes of one status.
+ * the recipes of one status, and those whose article waits unpublished (changed or not).
  *
  * A recipe also drags: dropped on a day of the meals card (tandoor-meals-card), it is planned in Tandoor.
  *
@@ -82,7 +82,12 @@ const FILTERS = [
   ["none", "Not on Joomla"],
   ["changed", "Changed"],
   ["same", "On Joomla"],
+  ["unpublished", "Unpublished"],
 ];
+
+/** Whether a recipe's Joomla status is one a filter shows: its kind, or, for Unpublished, an article not published. */
+const shows = (filter, status) => filter === "all"
+  || (filter === "unpublished" ? !!status?.article && status.article.state !== "published" : status?.kind === filter);
 
 /** Accents and case set aside, for the search. */
 const fold = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -342,7 +347,7 @@ class TandoorRecipesCard extends HTMLElement {
     const filter = ignoreFilter || !this._articles ? "all" : this._filter;
     const words = fold(this._query).split(/\s+/).filter(Boolean);
     return (this._recipes || []).filter((r) => {
-      if (filter !== "all" && this._status_of(r)?.kind !== filter) return false;
+      if (!shows(filter, this._status_of(r))) return false;
       if (!words.length) return true;
       const hay = fold(`${r.name} ${r.description} ${r.keywords.join(" ")}`);
       return words.every((w) => hay.includes(w));
@@ -576,8 +581,8 @@ class TandoorRecipesCard extends HTMLElement {
     const filters = root.querySelector(".filters");
     filters.hidden = !this._articles;
     if (this._articles) {
-      const counts = { all: 0, none: 0, changed: 0, same: 0 };
-      for (const r of this._recipes || []) { counts.all += 1; counts[this._status_of(r).kind] += 1; }
+      const statuses = (this._recipes || []).map((r) => this._status_of(r));
+      const counts = Object.fromEntries(FILTERS.map(([key]) => [key, statuses.filter((st) => shows(key, st)).length]));
       filters.innerHTML = FILTERS.map(([key, label]) => `<button data-filter="${key}" class="${this._filter === key ? "on" : ""}"
         ${this._busy ? "disabled" : ""}>${label} <span class="n">${counts[key]}</span></button>`).join("");
     }

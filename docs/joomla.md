@@ -146,7 +146,8 @@ joomla_category: 10                       # optional: the Recipes category, for 
 recipe shows where it stands: **Not on Joomla**, **On Joomla** or **Unpublished** with the article's number (a
 click opens it), or **Changed in Tandoor** when the recipe was edited in Tandoor after it was sent. The filters
 above the list show only the recipes of one status: tick **Not on Joomla**, **Select all**, and push the rest in
-one go. A recipe already on Joomla, **Changed** ones above all, is updated in place when you push it: the same
+one go. **Unpublished** shows the recipes whose article waits unpublished in Joomla, changed or not: select them,
+turn **Publish now** on, and push them to publish them all at once. A recipe already on Joomla, **Changed** ones above all, is updated in place when you push it: the same
 article, with Tandoor's new text and picture (a picture that has not changed keeps its file). The script writes the recipe's number and when it last changed in the article's note ("Tandoor recipe 14 ·
 2026-12-16T10:12:13-06:00"); that is how the card knows. For an article sent before the note had that time, the
 card compares the recipe's last change with the day the article was made.
