@@ -118,3 +118,4 @@ async def test_links(hass: HomeAssistant, setup_integration: MockConfigEntry, ha
 def test_tandoor_card_file() -> None:
     text = TANDOOR_CARD_FILE.read_text(encoding="utf-8")
     assert 'customElements.define("tandoor-card"' in text and '"tandoor/recipe"' in text and '"tandoor/links"' in text
+    assert 'customElements.define("tandoor-cook-view"' in text and 'wakeLock.request("screen")' in text

@@ -48,7 +48,9 @@ until its time has passed, then tomorrow's breakfast), for automations, or to ha
 
 **📖 Tandoor, in a dashboard.** A card that folds into a bar of shortcuts to Tandoor's meal plan, shopping list and
 recipe import; unfolded, it searches your recipes and opens one to cook from: ingredients scaled to the servings you
-want, struck out as you go, and the steps, numbered. And a ready-made Recipes dashboard to paste in.
+want, struck out as you go, and the steps, numbered. Cook mode puts a recipe over a kitchen tablet's whole screen, a
+step at a time in large text, with timers to start with a tap and the screen kept on. And a ready-made Recipes
+dashboard to paste in.
 [Cards](https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md#tandoor)
 
 **🗓️ The meal plan as a calendar, on your phone too.** Every planned meal in Home Assistant's calendar, at its

@@ -94,6 +94,7 @@ typed, it shows the ones most recently added. A tap on a recipe opens it right i
 - the **ingredients**: tap one to strike it out once it is in the bowl;
 - the **steps**, numbered, with their times, and their own ingredients beside them when a recipe spreads its
   ingredients over several steps;
+- **Cook** opens [cook mode](#cook-mode);
 - **Shopping list** puts its ingredients on Tandoor's shopping list, for the servings shown;
 - **Tandoor** opens the recipe in Tandoor, to edit it.
 
@@ -105,6 +106,30 @@ title: Tandoor        # optional
 folded: true          # optional: false to start unfolded
 space: Home           # optional: the space's name, when there are several
 ```
+
+### Cook mode
+
+<p align="center">
+  <img width="640" alt="Cook mode on a tablet: Algerian Couscous, step 2 of 6, in large text, with 20 minutes underlined as a timer to start; two timers running at the top (19:57 for step 2, 6:37 for the rice); Back and Next buttons at the bottom." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_cook.png">
+</p>
+
+For the kitchen tablet: the recipe over the whole screen, a step at a time, in text you can read from the stove.
+
+- **Get ready** first: the times, the servings, and the ingredients for those servings, to tick off as you take
+  them out (the same ones are struck out back in the card).
+- Then **one step at a time**: its own ingredients, then its text. **Next** and **Back**, a swipe, or the arrow
+  keys and the space bar move from step to step; the bar at the top shows how far along you are.
+- **Timers**: a time written in a step ("simmer for 20 minutes", "bake 25-30 min", "1 1/2 hours") is underlined:
+  tap it to start a timer (a range starts its shorter end, to check first). A step with a time of its own in Tandoor
+  has a **Start a timer** button. Several timers can run at once; they stay at the top from step to step, pause and
+  cancel there, and when one is done it turns red, beeps and vibrates until you tap it, for up to two minutes.
+- **A↑ A↓** make the text bigger or smaller; the device remembers.
+- **The screen stays on** while cooking, where the browser allows it: the phone icon at the top is blue when it does.
+  Browsers allow it only over HTTPS: through Home Assistant Cloud or your own HTTPS address, not
+  `http://homeassistant.local:8123`. On a tablet that opens Home Assistant at home over plain HTTP, set its own
+  screen timeout longer, or use the Companion app's own keep-screen-on setting where it has one.
+- On a tablet the cook view asks for the whole screen; **×** (or Escape) leaves it, after asking if a timer is still
+  running.
 
 ## A ready-made Recipes dashboard
 

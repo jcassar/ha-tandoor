@@ -15,6 +15,11 @@
  * their own ingredients and times. "Shopping list" puts its ingredients on Tandoor's shopping list, for the servings
  * shown (tandoor.add_to_shopping_list). A recipe of the list drags onto the meals card (tandoor-meals-card) to plan it.
  *
+ * Cook mode ("Cook", tandoor-cook-view): the recipe over the whole screen, for a kitchen tablet. Get ready (the
+ * ingredients to tick off), then a step at a time in large text (Next / Back, swipe, arrow keys), then done. A time
+ * written in a step starts a timer with a tap; timers run at the top across steps, and ring and vibrate when done.
+ * The screen is kept on (Screen Wake Lock, where the browser allows it: HTTPS only).
+ *
  * The recipes come from the integration over the websocket (tandoor/recipes, tandoor/recipe, tandoor/links); their
  * pictures from Home Assistant (/api/tandoor/image/...), fetched signed in. Plain JavaScript, no build step and no
  * library.
@@ -40,6 +45,17 @@ const TC_ICONS = {
   minus: "M19,13H5V11H19V13Z",
   link: "M3.9,12C3.9,10.29 5.29,8.9 7,8.9H11V7H7A5,5 0 0,0 2,12A5,5 0 0,0 7,17H11V15.1H7C5.29,15.1 3.9,13.71 3.9,12M8,13H16V11H8V13M17,7H13V8.9H17C18.71,8.9 20.1,10.29 20.1,12C20.1,13.71 18.71,15.1 17,15.1H13V17H17A5,5 0 0,0 22,12A5,5 0 0,0 17,7Z",
   alert: "M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z",
+  chef: "M12.5,1.5C10.73,1.5 9.17,2.67 8.67,4.37C8.14,4.13 7.58,4 7,4A4,4 0 0,0 3,8C3,9.82 4.24,11.41 6,11.87V19H19V11.87C20.76,11.41 22,9.82 22,8A4,4 0 0,0 18,4C17.42,4 16.86,4.13 16.33,4.37C15.83,2.67 14.27,1.5 12.5,1.5M12,10.5H13V17.5H12V10.5M9,12.5H10V17.5H9V12.5M15,12.5H16V17.5H15V12.5M6,20V21A1,1 0 0,0 7,22H18A1,1 0 0,0 19,21V20H6Z",
+  close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
+  left: "M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z",
+  right: "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z",
+  timer: "M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z",
+  pause: "M14,19H18V5H14M6,19H10V5H6V19Z",
+  play: "M8,5.14V19.14L19,12.14L8,5.14Z",
+  check: "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z",
+  smaller: "M5.12,14L7.5,7.67L9.87,14M6.5,5L1,19H3.25L4.37,16H10.62L11.75,19H14L8.5,5H6.5M18,7L13,12.07L14.41,13.5L17,10.9V17H19V10.9L21.59,13.5L23,12.07L18,7Z",
+  bigger: "M5.12,14L7.5,7.67L9.87,14M6.5,5L1,19H3.25L4.37,16H10.62L11.75,19H14L8.5,5H6.5M18,17L23,11.93L21.59,10.5L19,13.1V7H17V13.1L14.41,10.5L13,11.93L18,17Z",
+  screen: "M17,19H7V5H17M17,1H7C5.89,1 5,1.89 5,3V21A2,2 0 0,0 7,23H17A2,2 0 0,0 19,21V3C19,1.89 18.1,1 17,1Z",
 };
 
 const TC_DRAG = "application/x-tandoor-recipe";
@@ -125,6 +141,39 @@ function tcmarkdown(text) {
   return out.join("").replace(/<\/ol><ol start="\d+">/g, "");
 }
 
+/** An ingredient for some servings: {q: "250 grams", food: "beef", note: "minced"}. */
+function tcingredient(ing, scale) {
+  const amount = ing.amount != null ? ing.amount * scale : null;
+  const many = amount != null && amount > 1;
+  const unit = ing.unit ? (many ? ing.unit_plural : ing.unit) : "";
+  const food = ing.food ? (many && !ing.unit ? ing.food_plural : ing.food) : ing.text;
+  return { q: [tcamount(amount), unit].filter(Boolean).join(" "), food, note: ing.note };
+}
+
+/** Durations written in a step ("bake 20 minutes", "1 1/2 hours", "10-12 min", "30 seconds"), in seconds, with where
+ * they are. A range counts as its shorter end: check first. Bare "h" and "m" are left alone (too many false hits). */
+const TC_DURATION = /(\d+(?:[.,]\d+)?(?:\s+1\/2|\s*½)?)(?:\s*(?:-|–|to)\s*\d+(?:[.,]\d+)?)?\s*(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b/gi;
+function tcdurations(text) {
+  const out = [];
+  for (const m of String(text || "").matchAll(TC_DURATION)) {
+    let n = parseFloat(m[1].replace(",", "."));
+    if (/1\/2|½/.test(m[1])) n += 0.5;
+    const unit = m[2].toLowerCase();
+    const seconds = Math.round(n * (unit.startsWith("h") ? 3600 : unit.startsWith("m") ? 60 : 1));
+    if (seconds >= 10 && seconds <= 24 * 3600) out.push({ text: m[0], index: m.index, seconds });
+  }
+  return out;
+}
+
+/** "1:05:00", "4:30", "0:09": what is left on a timer. */
+function tcclock(seconds) {
+  const s = Math.max(0, Math.ceil(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
 const TC_STYLE = `
   :host { display: block; }
   [hidden] { display: none !important; }
@@ -204,6 +253,8 @@ const TC_STYLE = `
   .btn.primary { background: var(--primary-color); color: var(--text-primary-color, #fff); box-shadow: 0 2px 8px rgba(var(--rgb-primary-color, 3, 169, 244), .35); }
   .btn.primary:disabled { opacity: .55; box-shadow: none; cursor: default; }
   .btn.flat { color: var(--primary-color); }
+  .btn.outline { color: var(--primary-color); border: 1px solid rgba(var(--rgb-primary-color, 3, 169, 244), .45); }
+  .btn.outline:disabled { opacity: .55; cursor: default; }
   .cols { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 26px; margin-top: 20px; align-items: start; }
   h3 { margin: 0 0 8px; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--secondary-text-color); }
   .ings { list-style: none; margin: 0; padding: 0; }
@@ -542,11 +593,7 @@ class TandoorCard extends HTMLElement {
   }
 
   _ingredientText(ing, scale) {
-    const amount = ing.amount != null ? ing.amount * scale : null;
-    const many = amount != null && amount > 1;
-    const unit = ing.unit ? (many ? ing.unit_plural : ing.unit) : "";
-    const food = ing.food ? (many && !ing.unit ? ing.food_plural : ing.food) : ing.text;
-    return { q: [tcamount(amount), unit].filter(Boolean).join(" "), food, note: ing.note };
+    return tcingredient(ing, scale);
   }
 
   _recipeHtml() {
@@ -610,7 +657,8 @@ class TandoorCard extends HTMLElement {
           <span class="v">${this._servings} ${tcesc(r.servings_text && isNaN(Number(r.servings_text)) ? r.servings_text : this._servings === 1 ? "serving" : "servings")}</span>
           <button class="round" data-act="more-servings" aria-label="More servings">${tcicon("plus")}</button>
         </span>
-        <button class="btn primary" data-act="shop" ${this._toast?.busy ? "disabled" : ""}>${tcicon("cart")}Shopping list</button>
+        <button class="btn primary" data-act="cook">${tcicon("chef")}Cook</button>
+        <button class="btn outline" data-act="shop" ${this._toast?.busy ? "disabled" : ""}>${tcicon("cart")}Shopping list</button>
       </div>
       ${toast}
       <div class="cols">
@@ -636,6 +684,10 @@ class TandoorCard extends HTMLElement {
       this._renderBody();
       return;
     }
+    if (act === "cook") {
+      this._cook();
+      return;
+    }
     if (act === "shop") {
       this._toShopping();
       return;
@@ -652,6 +704,15 @@ class TandoorCard extends HTMLElement {
     if (tile) this._openRecipe(Number(tile.dataset.id));
   }
 
+  /** Cook mode: the recipe, a step at a time, over the whole screen (tandoor-cook-view, on the page itself so that no
+   * dashboard layout clips it). The ingredients struck out here are struck out there, and back. */
+  _cook() {
+    if (!this._recipe?.steps) return;
+    const view = document.createElement("tandoor-cook-view");
+    view.open(this._recipe, this._servings || this._recipe.servings || 1, this._done);
+    view.addEventListener("closed", () => this._renderBody());
+  }
+
   _dragStart(e) {
     const tile = e.target.closest?.(".tile[data-id]");
     const recipe = tile && (this._recipes || []).find((r) => r.id === Number(tile.dataset.id));
@@ -662,6 +723,462 @@ class TandoorCard extends HTMLElement {
     window.dispatchEvent(new CustomEvent("tandoor-recipe-drag", { detail: { active: true } }));
   }
 }
+
+// ==================================================================== cook mode
+
+const TC_COOK_STYLE = `
+  :host { position: fixed; inset: 0; z-index: 9999; display: block; }
+  .icon { width: 24px; height: 24px; fill: currentColor; flex: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .wrap { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden;
+    background: var(--primary-background-color, #fafafa); color: var(--primary-text-color, #212121);
+    font-family: var(--ha-font-family-body, Roboto, Noto, sans-serif); animation: up .22s ease;
+    --cook-base: 2rem; --cook-scale: 1; --cook-size: calc(var(--cook-base) * var(--cook-scale)); }
+  .top { display: flex; align-items: center; gap: 12px; padding: 12px 16px 10px; flex: none;
+    padding-top: max(12px, env(safe-area-inset-top)); }
+  .top .t { flex: 1; min-width: 0; }
+  .top .name { font-size: 1.05rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .where { font-size: .85rem; color: var(--secondary-text-color); }
+  .tool { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--secondary-text-color);
+    transition: background .15s; }
+  .tool:hover { background: rgba(127,127,127,.14); color: var(--primary-text-color); }
+  .tool.awake { color: var(--primary-color); }
+  .bar { height: 4px; background: rgba(127,127,127,.18); flex: none; }
+  .bar div { height: 100%; background: var(--primary-color); transition: width .3s ease; }
+
+  .timers { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 0; flex: none; }
+  .timers:empty { display: none; }
+  .tmr { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px 0 14px; border-radius: 22px;
+    background: var(--card-background-color, #fff); box-shadow: 0 2px 10px rgba(0,0,0,.12); font-weight: 600; }
+  .tmr .left { font-variant-numeric: tabular-nums; font-size: 1.15rem; min-width: 56px; }
+  .tmr .lbl { font-size: .8rem; font-weight: 500; color: var(--secondary-text-color); max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tmr .icon { width: 20px; height: 20px; }
+  .tmr button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--secondary-text-color); }
+  .tmr button:hover { background: rgba(127,127,127,.14); }
+  .tmr.paused .left { opacity: .5; }
+  .tmr.done { background: var(--error-color, #db4437); color: #fff; animation: ring 1s ease infinite; cursor: pointer; }
+  .tmr.done .lbl, .tmr.done button { color: rgba(255,255,255,.9); }
+
+  .page { flex: 1; min-height: 0; overflow: auto; padding: 18px max(20px, 6vw) 24px; touch-action: pan-y; }
+  .page.go-next { animation: from-right .22s ease; }
+  .page.go-back { animation: from-left .22s ease; }
+  .inner { max-width: 1100px; margin: 0 auto; }
+  .kicker { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--primary-color); }
+  h1 { margin: 6px 0 14px; font-size: calc(var(--cook-size) * 1.15); line-height: 1.2; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+  .chips span { padding: 6px 14px; border-radius: 18px; font-size: calc(var(--cook-size) * .62);
+    background: rgba(var(--rgb-primary-color, 3, 169, 244), .14); }
+  .chips b { color: var(--primary-color); font-weight: 700; }
+  .text { font-size: var(--cook-size); line-height: 1.5; }
+  .text p { margin: 0 0 .6em; }
+  .text ol, .text ul { margin: 0 0 .6em; padding-left: 1.2em; }
+  .text li { margin-bottom: .3em; }
+  .dur { font: inherit; color: var(--primary-color); font-weight: 600; border-bottom: 2px dotted currentColor; border-radius: 0; }
+  .dur .icon { width: .85em; height: .85em; vertical-align: -.08em; margin-right: .15em; }
+  .start { display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; height: 52px; padding: 0 22px; border-radius: 26px;
+    font-weight: 600; font-size: 1.05rem; color: var(--primary-color); border: 2px solid rgba(var(--rgb-primary-color, 3, 169, 244), .5); }
+  .start:hover { background: rgba(var(--rgb-primary-color, 3, 169, 244), .1); }
+  .ings { list-style: none; margin: 0; padding: 0; columns: 2 320px; column-gap: 40px; }
+  .ings li { display: flex; gap: 14px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--divider-color, rgba(127,127,127,.18));
+    font-size: calc(var(--cook-size) * .75); cursor: pointer; break-inside: avoid; user-select: none; }
+  .ings li .box { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--secondary-text-color); flex: none; display: grid;
+    place-items: center; color: transparent; box-sizing: border-box; }
+  .ings li .box .icon { width: 20px; height: 20px; }
+  .ings li .q { font-weight: 700; color: var(--primary-color); min-width: 4.5em; }
+  .ings li .n { color: var(--secondary-text-color); font-size: .8em; }
+  .ings li.done { opacity: .5; }
+  .ings li.done .box { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
+  .ings li.done .f { text-decoration: line-through; }
+  .ings li.head { cursor: default; border: 0; padding-top: 18px; font-size: .9rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .05em; color: var(--secondary-text-color); }
+  .facts { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 20px; }
+  .facts span { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 18px; font-size: 1rem;
+    background: rgba(127,127,127,.12); }
+  .facts .icon { width: 20px; height: 20px; color: var(--primary-color); }
+  .end { text-align: center; padding-top: 8vh; }
+  .end .big { font-size: calc(var(--cook-size) * 1.6); font-weight: 600; margin: 12px 0; }
+  .end .icon.hero { width: 96px; height: 96px; color: var(--primary-color); }
+  .end p { font-size: 1.05rem; color: var(--secondary-text-color); }
+
+  .nav { display: flex; gap: 12px; padding: 12px 16px; flex: none; padding-bottom: max(12px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--divider-color, rgba(127,127,127,.18)); background: var(--card-background-color, #fff); }
+  .nav button { height: 64px; border-radius: 32px; font-size: 1.15rem; font-weight: 600; display: inline-flex; align-items: center;
+    justify-content: center; gap: 8px; }
+  .nav .back { flex: 1; border: 2px solid var(--divider-color, rgba(127,127,127,.3)); }
+  .nav .next { flex: 2; background: var(--primary-color); color: var(--text-primary-color, #fff);
+    box-shadow: 0 3px 12px rgba(var(--rgb-primary-color, 3, 169, 244), .35); }
+  .nav button:disabled { opacity: .35; cursor: default; box-shadow: none; }
+  .nav .icon { width: 28px; height: 28px; }
+  .note { margin-top: 10px; font-size: .85rem; color: var(--secondary-text-color); display: flex; gap: 8px; align-items: center; }
+  .note .icon { width: 18px; height: 18px; }
+  @media (max-width: 600px) {
+    .wrap { --cook-base: 1.4rem; }
+    .tmr .lbl { display: none; }
+    .nav button { height: 56px; }
+  }
+  @keyframes up { from { transform: translateY(40px); } }
+  @keyframes from-right { from { transform: translateX(40px); opacity: 0; } }
+  @keyframes from-left { from { transform: translateX(-40px); opacity: 0; } }
+  @keyframes ring { 50% { transform: scale(1.06); } }
+`;
+
+const TC_SIZES = [0.7, 0.85, 1, 1.2, 1.45, 1.75]; // cook mode's text sizes, times the screen's own (the third by default)
+
+class TandoorCookView extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._page = 0;
+    this._timers = []; // {id, label, total, end (ms) or left (s) when paused, done}
+    this._wake = null;
+    this._onKey = (e) => this._key(e);
+    this._onVisible = () => {
+      if (document.visibilityState === "visible") this._stayAwake();
+    };
+  }
+
+  /** Opens cook mode for a recipe (the answer of tandoor/recipe) for some servings; done: the ingredients struck out. */
+  open(recipe, servings, done) {
+    this._recipe = recipe;
+    this._scale = servings / (recipe.servings || 1);
+    this._servings = servings;
+    this._done = done || new Set();
+    this._steps = recipe.steps.filter((s) => s.instruction.trim() || s.name || s.ingredients.length);
+    let size = 2;
+    try {
+      size = Number(localStorage.getItem("tandoor-cook-size") ?? 2);
+    } catch (err) {
+      /* nothing kept */
+    }
+    this._size = Math.min(TC_SIZES.length - 1, Math.max(0, Number.isFinite(size) ? size : 2));
+    document.body.append(this);
+    this._build();
+    this._render();
+    this._stayAwake();
+    try {
+      // On a tablet, the whole screen; asked from the Cook button's tap. Refused quietly where not allowed.
+      this.requestFullscreen?.({ navigationUI: "hide" })?.catch?.(() => {});
+    } catch (err) {
+      /* not allowed */
+    }
+  }
+
+  connectedCallback() {
+    window.addEventListener("keydown", this._onKey);
+    document.addEventListener("visibilitychange", this._onVisible);
+    this._tick = setInterval(() => this._tickTimers(), 250);
+  }
+
+  disconnectedCallback() {
+    window.removeEventListener("keydown", this._onKey);
+    document.removeEventListener("visibilitychange", this._onVisible);
+    clearInterval(this._tick);
+    this._stopRinging();
+    this._wake?.release?.().catch?.(() => {});
+    this._wake = null;
+  }
+
+  get _last() {
+    return this._steps.length + 1; // 0: get ready; 1..n: the steps; n + 1: done
+  }
+
+  // ------------------------------------------------------------------ the screen kept on
+
+  async _stayAwake() {
+    if (!("wakeLock" in navigator)) {
+      this._awake = false;
+      this._renderTop();
+      return;
+    }
+    try {
+      this._wake = await navigator.wakeLock.request("screen");
+      this._awake = true;
+      this._wake.addEventListener?.("release", () => {
+        this._awake = false;
+        this._renderTop();
+      });
+    } catch (err) {
+      this._awake = false;
+    }
+    this._renderTop();
+  }
+
+  // ------------------------------------------------------------------ building
+
+  _build() {
+    this.shadowRoot.innerHTML = `<style>${TC_COOK_STYLE}</style>
+      <div class="wrap" role="dialog" aria-modal="true" aria-label="Cook ${tcesc(this._recipe.name)}">
+        <div class="top"></div>
+        <div class="bar"><div></div></div>
+        <div class="timers" aria-live="polite"></div>
+        <div class="page"></div>
+        <div class="nav">
+          <button class="back" data-act="back">${tcicon("left")}Back</button>
+          <button class="next" data-act="next"></button>
+        </div>
+      </div>`;
+    const root = this.shadowRoot;
+    root.addEventListener("click", (e) => this._click(e));
+    const page = root.querySelector(".page");
+    page.addEventListener("pointerdown", (e) => {
+      this._swipe = { x: e.clientX, y: e.clientY, t: Date.now() };
+    });
+    page.addEventListener("pointerup", (e) => {
+      const s = this._swipe;
+      this._swipe = null;
+      if (!s || Date.now() - s.t > 600) return;
+      const dx = e.clientX - s.x;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(e.clientY - s.y)) this._go(this._page + (dx < 0 ? 1 : -1));
+    });
+  }
+
+  _renderTop() {
+    const top = this.shadowRoot.querySelector(".top");
+    if (!top) return;
+    const where = this._page === 0 ? "Get ready" : this._page === this._last ? "Done" : `Step ${this._page} of ${this._steps.length}`;
+    const awake = this._awake
+      ? `<span class="tool awake" title="The screen stays on while cooking">${tcicon("screen")}</span>`
+      : `<span class="tool" title="This browser cannot keep the screen on here (it needs Home Assistant over HTTPS, or the Companion app's Keep screen on)">${tcicon("screen")}</span>`;
+    top.innerHTML = `
+      <div class="t"><div class="name">${tcesc(this._recipe.name)}</div><div class="where">${where} · ${this._servings} ${this._servings === 1 ? "serving" : "servings"}</div></div>
+      ${awake}
+      <button class="tool" data-act="smaller" title="Smaller text" aria-label="Smaller text">${tcicon("smaller")}</button>
+      <button class="tool" data-act="bigger" title="Bigger text" aria-label="Bigger text">${tcicon("bigger")}</button>
+      <button class="tool" data-act="close" title="Leave cook mode" aria-label="Leave cook mode">${tcicon("close")}</button>`;
+  }
+
+  _render(direction = 0) {
+    const root = this.shadowRoot;
+    root.querySelector(".wrap").style.setProperty("--cook-scale", String(TC_SIZES[this._size]));
+    this._renderTop();
+    root.querySelector(".bar div").style.width = `${(100 * this._page) / this._last}%`;
+    const page = root.querySelector(".page");
+    page.className = `page${direction > 0 ? " go-next" : direction < 0 ? " go-back" : ""}`;
+    page.innerHTML = `<div class="inner">${this._page === 0 ? this._readyHtml() : this._page === this._last ? this._endHtml() : this._stepHtml(this._steps[this._page - 1])}</div>`;
+    page.scrollTop = 0;
+    root.querySelector(".back").disabled = this._page === 0;
+    const next = root.querySelector(".next");
+    next.innerHTML = this._page === this._last
+      ? `${tcicon("check")}Finish`
+      : this._page === 0 ? `Start cooking${tcicon("right")}` : this._page === this._steps.length ? `Done${tcicon("check")}` : `Next${tcicon("right")}`;
+    this._renderTimers();
+  }
+
+  _readyHtml() {
+    const r = this._recipe;
+    const list = [];
+    r.steps.forEach((s, si) => s.ingredients.forEach((ing, ii) => list.push({ ing, key: `${si}.${ii}` })));
+    const facts = [
+      tcminutes(r.working_time) ? `<span>${tcicon("clock")}Prep ${tcminutes(r.working_time)}</span>` : "",
+      tcminutes(r.waiting_time) ? `<span>${tcicon("wait")}Wait ${tcminutes(r.waiting_time)}</span>` : "",
+      `<span>${tcicon("people")}${this._servings} ${this._servings === 1 ? "serving" : "servings"}</span>`,
+      `<span>${tcicon("chef")}${this._steps.length} ${this._steps.length === 1 ? "step" : "steps"}</span>`,
+    ].join("");
+    const ings = list.length
+      ? `<ul class="ings">${list
+          .map(({ ing, key }) => {
+            if (ing.header) return `<li class="head">${tcesc(ing.food || ing.note || ing.text)}</li>`;
+            const t = tcingredient(ing, this._scale);
+            return `<li data-ing="${key}" class="${this._done.has(key) ? "done" : ""}"><span class="box">${tcicon("check")}</span>
+              ${t.q ? `<span class="q">${tcesc(t.q)}</span>` : ""}<span class="f">${tcesc(t.food)}${t.note ? ` <span class="n">${tcesc(t.note)}</span>` : ""}</span></li>`;
+          })
+          .join("")}</ul>`
+      : "";
+    return `<div class="kicker">Get ready</div><h1>${tcesc(r.name)}</h1><div class="facts">${facts}</div>
+      ${ings ? `<div class="kicker" style="margin-bottom:6px">Gather the ingredients · tap each one once it is out</div>${ings}` : ""}`;
+  }
+
+  _stepHtml(step) {
+    const n = this._page;
+    const own = step.ingredients.filter((i) => !i.header).map((i) => {
+      const t = tcingredient(i, this._scale);
+      return `<span>${t.q ? `<b>${tcesc(t.q)}</b> ` : ""}${tcesc(t.food)}</span>`;
+    });
+    const label = (seconds) => `Step ${n} · ${tcminutes(Math.round(seconds / 60)) || `${seconds} s`}`;
+    // The durations in the text become timers to start with a tap: only in the text, never inside a tag.
+    const html = tcmarkdown(tcunnumber(step.instruction))
+      .split(/(<[^>]+>)/)
+      .map((part) =>
+        part.startsWith("<")
+          ? part
+          : part.replace(TC_DURATION, (match) => {
+              const found = tcdurations(match)[0];
+              return found
+                ? `<button class="dur" data-timer="${found.seconds}" data-label="${tcesc(label(found.seconds))}" title="Start a timer">${tcicon("timer")}${match}</button>`
+                : match;
+            }))
+      .join("");
+    const inText = tcdurations(step.instruction).some((d) => d.seconds === step.time * 60);
+    return `<div class="kicker">Step ${n} of ${this._steps.length}${step.time ? ` · ${tcminutes(step.time)}` : ""}</div>
+      ${step.name ? `<h1>${tcesc(step.name)}</h1>` : `<div style="height:12px"></div>`}
+      ${own.length ? `<div class="chips">${own.join("")}</div>` : ""}
+      <div class="text">${html}</div>
+      ${step.time && !inText ? `<button class="start" data-timer="${step.time * 60}" data-label="${tcesc(label(step.time * 60))}">${tcicon("timer")}Start a ${tcminutes(step.time)} timer</button>` : ""}`;
+  }
+
+  _endHtml() {
+    return `<div class="end">${tcicon("chef", "hero")}<div class="big">Bon appétit!</div>
+      <p>${tcesc(this._recipe.name)} is ready.</p>
+      ${this._timers.some((t) => !t.done) ? `<p class="note" style="justify-content:center">${tcicon("timer")}A timer is still running.</p>` : ""}</div>`;
+  }
+
+  // ------------------------------------------------------------------ timers
+
+  _startTimer(seconds, label) {
+    this._unlockAudio();
+    this._timers.push({ id: Math.random().toString(36).slice(2), label, total: seconds, end: Date.now() + seconds * 1000, done: false });
+    this._renderTimers();
+  }
+
+  _left(t) {
+    return t.end ? (t.end - Date.now()) / 1000 : t.left;
+  }
+
+  _tickTimers() {
+    let ring = false;
+    for (const t of this._timers) {
+      if (!t.done && t.end && Date.now() >= t.end) {
+        t.done = true;
+        t.doneAt = Date.now();
+        navigator.vibrate?.([400, 200, 400, 200, 400]);
+      }
+      // A timer rings for two minutes, unless stopped before.
+      if (t.done && Date.now() - t.doneAt < 120000) ring = true;
+    }
+    if (ring) this._ring();
+    else this._stopRinging();
+    const box = this.shadowRoot.querySelector(".timers");
+    if (!box) return;
+    for (const t of this._timers) {
+      const el = box.querySelector(`[data-id="${t.id}"] .left`);
+      if (el) el.textContent = t.done ? "Done!" : tcclock(this._left(t));
+    }
+    if (this._timers.some((t) => t.done && !box.querySelector(`[data-id="${t.id}"].done`))) this._renderTimers();
+  }
+
+  _renderTimers() {
+    const box = this.shadowRoot.querySelector(".timers");
+    if (!box) return;
+    box.innerHTML = this._timers
+      .map((t) => `<div class="tmr ${t.done ? "done" : t.end ? "" : "paused"}" data-id="${t.id}" ${t.done ? `data-act="stop" title="Stop"` : ""}>
+        ${tcicon("timer")}<span class="left">${t.done ? "Done!" : tcclock(this._left(t))}</span><span class="lbl">${tcesc(t.label)}</span>
+        ${t.done ? `<button data-act="stop" aria-label="Stop">${tcicon("close")}</button>` : `
+        <button data-act="pause" aria-label="${t.end ? "Pause" : "Resume"}">${tcicon(t.end ? "pause" : "play")}</button>
+        <button data-act="stop" aria-label="Cancel">${tcicon("close")}</button>`}
+      </div>`)
+      .join("");
+  }
+
+  _unlockAudio() {
+    try {
+      this._audio = this._audio || new (window.AudioContext || window.webkitAudioContext)();
+      this._audio.resume?.();
+    } catch (err) {
+      this._audio = null;
+    }
+  }
+
+  /** Three short beeps every second and a half, while a timer is done and not stopped. */
+  _ring() {
+    if (!this._audio || (this._lastRing && Date.now() - this._lastRing < 1500)) return;
+    this._lastRing = Date.now();
+    const ctx = this._audio;
+    for (let i = 0; i < 3; i += 1) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const at = ctx.currentTime + i * 0.22;
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(0.4, at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.18);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(at);
+      osc.stop(at + 0.2);
+    }
+  }
+
+  _stopRinging() {
+    this._lastRing = 0;
+  }
+
+  // ------------------------------------------------------------------ moving around
+
+  _go(page) {
+    const to = Math.max(0, Math.min(this._last, page));
+    if (to === this._page) return;
+    const direction = to > this._page ? 1 : -1;
+    this._page = to;
+    this._render(direction);
+  }
+
+  _key(e) {
+    if (e.key === "ArrowRight" || e.key === "PageDown" || (e.key === " " && !e.target.closest?.("button"))) {
+      e.preventDefault();
+      if (this._page === this._last) this._close();
+      else this._go(this._page + 1);
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+      e.preventDefault();
+      this._go(this._page - 1);
+    } else if (e.key === "Escape" && !document.fullscreenElement) {
+      this._close();
+    }
+  }
+
+  _click(e) {
+    const timer = e.target.closest("[data-timer]");
+    if (timer) {
+      this._startTimer(Number(timer.dataset.timer), timer.dataset.label || "Timer");
+      return;
+    }
+    const ing = e.target.closest("li[data-ing]");
+    if (ing) {
+      const key = ing.dataset.ing;
+      if (this._done.has(key)) this._done.delete(key);
+      else this._done.add(key);
+      ing.classList.toggle("done", this._done.has(key));
+      return;
+    }
+    const actEl = e.target.closest("[data-act]");
+    const act = actEl?.dataset.act;
+    const tmr = e.target.closest(".tmr[data-id]");
+    if (tmr && (act === "stop" || act === "pause")) {
+      const t = this._timers.find((x) => x.id === tmr.dataset.id);
+      if (!t) return;
+      if (act === "stop") this._timers = this._timers.filter((x) => x !== t);
+      else if (t.end) {
+        t.left = this._left(t);
+        t.end = null;
+      } else {
+        t.end = Date.now() + t.left * 1000;
+      }
+      this._renderTimers();
+      return;
+    }
+    if (act === "next") {
+      if (this._page === this._last) this._close();
+      else this._go(this._page + 1);
+    } else if (act === "back") this._go(this._page - 1);
+    else if (act === "close") this._close();
+    else if (act === "smaller" || act === "bigger") {
+      this._size = Math.max(0, Math.min(TC_SIZES.length - 1, this._size + (act === "bigger" ? 1 : -1)));
+      try {
+        localStorage.setItem("tandoor-cook-size", String(this._size));
+      } catch (err) {
+        /* not kept */
+      }
+      this.shadowRoot.querySelector(".wrap").style.setProperty("--cook-scale", String(TC_SIZES[this._size]));
+    }
+  }
+
+  _close() {
+    if (this._timers.some((t) => !t.done) && !window.confirm("A timer is still running. Leave cook mode and cancel it?")) return;
+    if (document.fullscreenElement === this) document.exitFullscreen?.().catch?.(() => {});
+    this.remove();
+    this.dispatchEvent(new CustomEvent("closed"));
+  }
+}
+
+if (!customElements.get("tandoor-cook-view")) customElements.define("tandoor-cook-view", TandoorCookView);
 
 if (!customElements.get("tandoor-card")) {
   customElements.define("tandoor-card", TandoorCard);
