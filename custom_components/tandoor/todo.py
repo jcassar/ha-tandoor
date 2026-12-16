@@ -66,7 +66,7 @@ class TandoorShoppingList(TandoorEntity, TodoListEntity):
         ]
 
     async def async_create_todo_item(self, item: TodoItem) -> None:
-        """Adds an entry; Tandoor reads "2 kg potatoes" into amount, unit and food."""
+        """Adds an entry; Tandoor reads "5 lb potatoes" into amount, unit and food."""
         text = (item.summary or "").strip()
         if not text:
             return

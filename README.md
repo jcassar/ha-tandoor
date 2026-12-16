@@ -35,7 +35,7 @@ dashboard, or have Home Assistant say it at 5 pm.
 (Dinner at 18:30) or all day. Any month, not just this week.
 
 **🛒 The shopping list as a To-do list.** Tick items off from the phone, the watch or a voice assistant, and
-Tandoor knows. Add "2 kg potatoes" and Tandoor files it as 2 kg of potatoes.
+Tandoor knows. Add "5 lb potatoes" and Tandoor files it as 5 lb of potatoes.
 
 **📥 Recipes in, from anywhere.** `tandoor.import_recipe` takes a web page's address, a page's HTML, schema.org
 recipe data, or just a name, ingredients and steps. A page with no recipe markup, such as an article on your own

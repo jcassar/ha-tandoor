@@ -124,7 +124,7 @@ add_to_shopping_list:
           step: 0.1
           mode: box
     items:
-      example: "['2 kg potatoes', 'milk']"
+      example: "['5 lb potatoes', 'milk']"
       selector:
         text:
           multiple: true

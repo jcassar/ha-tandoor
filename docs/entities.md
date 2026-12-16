@@ -8,7 +8,7 @@ Each Tandoor space is one device (a service), with these entities. They are read
 | **Recipes** (sensor) | How many recipes the space has | |
 | **Meals today** (sensor) | How many meals are planned today | `meals`: each with `id`, `name`, `date`, `meal_type`, `time` (the meal type's), `recipe_id`, `recipe`, `servings`, `note`, `url` |
 | **Next meal** (sensor) | The next meal's name: the meal's title, else its recipe's name | The same fields as one meal above |
-| **Shopping list** (sensor) | How many items are still to buy | `items`: up to 50, as "2 kg potatoes" |
+| **Shopping list** (sensor) | How many items are still to buy | `items`: up to 50, as "5 lb potatoes" |
 | **Shopping list** (To-do list) | How many items are still to buy | |
 | **Meal plan** (calendar) | On during a meal | The meal going on, or the next one |
 
@@ -22,7 +22,7 @@ next meal is the first of the following days, up to two weeks ahead.
 
 The To-do list shows what is still to buy, then what was checked off recently (Tandoor keeps those for a few days).
 
-- **Add** an item as you would write it: "2 kg potatoes", "milk". Tandoor's own parser splits it into amount,
+- **Add** an item as you would write it: "5 lb potatoes", "milk". Tandoor's own parser splits it into amount,
   unit and food; what it can't read becomes the food's name.
 - **Check off** or uncheck an item: Tandoor's shopping list follows.
 - **Rename** an item: it is read again the same way.

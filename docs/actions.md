@@ -7,7 +7,7 @@ Every action takes `config_entry_id` when more than one Tandoor space is set up.
 |---|---|---|
 | `tandoor.import_recipe` | Adds a recipe (below) | `recipe_id`, `name`, `url`, `created`, `duplicate`, `method`, `steps`, `ingredients`, `image` |
 | `tandoor.add_to_meal_plan` | Plans a recipe (`recipe_id`) or a titled meal (`title`) on `date` (today when left out), optionally to `to_date`, as `meal_type` (a name such as Dinner, or an ID; Tandoor's first meal type when left out), with `servings` (the recipe's own when left out) and a `note`. `add_to_shopping_list: true` puts the recipe's ingredients on the shopping list too. | The new meal |
-| `tandoor.add_to_shopping_list` | Puts a recipe's ingredients (`recipe_id`, for `servings`) and/or `items` ("2 kg potatoes") on the shopping list | `items_added` |
+| `tandoor.add_to_shopping_list` | Puts a recipe's ingredients (`recipe_id`, for `servings`) and/or `items` ("5 lb potatoes") on the shopping list | `items_added` |
 | `tandoor.get_recipe` | Reads one recipe, by `recipe_id` or `name` (the exact name, else the first found); `include_image` (on) puts its picture at the top of the HTML | `recipe_id`, `name`, `description`, `url`, `source_url`, `image_url`, `servings`, `servings_text`, `working_time`, `waiting_time`, `keywords`, `ingredients` (lines), `steps` (text), and `html`: the whole recipe as an article ([to Joomla](joomla.md)) |
 | `tandoor.get_recipes` | Finds recipes: `query` (every recipe when left out), `limit` (10) | `recipes`: `id`, `name`, `description`, `url`, `keywords`, `rating`, `last_cooked`, `working_time`, `waiting_time` |
 

@@ -132,7 +132,7 @@ class ShoppingItem:
 
     @property
     def summary(self) -> str:
-        """"2 kg potatoes", "milk"."""
+        """"5 lb potatoes", "milk"."""
         return " ".join(part for part in (format_amount(self.amount), self.unit, self.food) if part)
 
 
