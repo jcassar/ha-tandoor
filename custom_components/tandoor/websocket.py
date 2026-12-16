@@ -5,7 +5,8 @@ keywords) and whether it has a picture, which the card then loads from the image
 
 tandoor/recipe answers with one recipe in full, for the Tandoor card: its times, servings, keywords and picture,
 its steps with their instructions (Markdown, as Tandoor keeps them) and ingredients (amount for the recipe's
-servings, unit, food, note), and its pages in Tandoor. tandoor/links gives Tandoor's own pages (meal plan, shopping,
+servings, unit, food, note), and its pages in Tandoor. tandoor/translate gives the same, translated to the user's
+language by an AI task (translate.py). tandoor/links gives Tandoor's own pages (meal plan, shopping,
 import, search, books) for the card's shortcuts.
 
 tandoor/calendar_feed answers with the meal plan's calendar feed addresses (feed.py), for the meals card's "Add to
@@ -28,6 +29,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
@@ -35,6 +37,7 @@ from .api import TandoorError, TandoorResponseError
 from .const import DOMAIN, IMAGE_URL
 from .coordinator import TandoorConfigEntry, meal_times, to_meal
 from .feed import feed_urls
+from .translate import CACHE_MOST, cache_key, clean_code, translate_recipe
 
 MEALS_MOST_DAYS = 62
 SHOPPING_MOST = 100
@@ -47,6 +50,7 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_meals)
     websocket_api.async_register_command(hass, ws_calendar_feed)
     websocket_api.async_register_command(hass, ws_recipe)
+    websocket_api.async_register_command(hass, ws_translate)
     websocket_api.async_register_command(hass, ws_links)
 
 
@@ -246,33 +250,25 @@ def _links(client: Any) -> dict[str, str]:
     }
 
 
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): "tandoor/recipe",
-        vol.Required("recipe_id"): vol.All(int, vol.Range(min=1)),
-        vol.Optional("space"): str,
-    }
-)
-@websocket_api.async_response
-async def ws_recipe(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
-    """One recipe in full: its steps, with their ingredients and instructions."""
-    if (entry := _entry(hass, connection, msg)) is None:
-        return
+class _RecipeError(Exception):
+    """tandoor/recipe's error code and message."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+async def _recipe_out(entry: TandoorConfigEntry, recipe_id: int) -> dict[str, Any]:
+    """One recipe in full, as tandoor/recipe gives it."""
     runtime = entry.runtime_data
-    recipe_id = msg["recipe_id"]
     try:
         recipe = await runtime.client.async_get_recipe(recipe_id)
     except TandoorResponseError as err:
         if err.status == 404:
-            connection.send_error(msg["id"], "not_found", f"Tandoor has no recipe {recipe_id}")
-            return
-        connection.send_error(msg["id"], "tandoor_error", f"Cannot read the recipe: {err}")
-        return
+            raise _RecipeError("not_found", f"Tandoor has no recipe {recipe_id}") from err
+        raise _RecipeError("tandoor_error", f"Cannot read the recipe: {err}") from err
     except TandoorError as err:
-        connection.send_error(msg["id"], "tandoor_error", f"Cannot read the recipe: {err}")
-        return
+        raise _RecipeError("tandoor_error", f"Cannot read the recipe: {err}") from err
     runtime.images[recipe_id] = recipe.get("image") or None
     steps = []
     for step in sorted((s for s in recipe.get("steps") or [] if isinstance(s, dict)), key=lambda s: s.get("order") or 0):
@@ -290,28 +286,87 @@ async def ws_recipe(
                 ],
             }
         )
-    connection.send_result(
-        msg["id"],
-        {
-            "space": entry.title,
-            "entry_id": entry.entry_id,
-            "id": recipe_id,
-            "name": recipe.get("name") or "",
-            "description": recipe.get("description") or "",
-            "keywords": _keywords(recipe),
-            "servings": recipe.get("servings") or 1,
-            "servings_text": recipe.get("servings_text") or "",
-            "working_time": recipe.get("working_time") or 0,
-            "waiting_time": recipe.get("waiting_time") or 0,
-            "rating": recipe.get("rating"),
-            "last_cooked": recipe.get("last_cooked") or None,
-            "source_url": recipe.get("source_url") or None,
-            "url": runtime.client.recipe_url(recipe_id),
-            "image": IMAGE_URL.format(entry_id=entry.entry_id, recipe_id=recipe_id) if recipe.get("image") else None,
-            "steps": steps,
-            "links": _links(runtime.client),
-        },
-    )
+    return {
+        "space": entry.title,
+        "entry_id": entry.entry_id,
+        "id": recipe_id,
+        "name": recipe.get("name") or "",
+        "description": recipe.get("description") or "",
+        "keywords": _keywords(recipe),
+        "servings": recipe.get("servings") or 1,
+        "servings_text": recipe.get("servings_text") or "",
+        "working_time": recipe.get("working_time") or 0,
+        "waiting_time": recipe.get("waiting_time") or 0,
+        "rating": recipe.get("rating"),
+        "last_cooked": recipe.get("last_cooked") or None,
+        "updated_at": recipe.get("updated_at") or None,
+        "source_url": recipe.get("source_url") or None,
+        "url": runtime.client.recipe_url(recipe_id),
+        "image": IMAGE_URL.format(entry_id=entry.entry_id, recipe_id=recipe_id) if recipe.get("image") else None,
+        "steps": steps,
+        "links": _links(runtime.client),
+    }
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "tandoor/recipe",
+        vol.Required("recipe_id"): vol.All(int, vol.Range(min=1)),
+        vol.Optional("space"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_recipe(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """One recipe in full: its steps, with their ingredients and instructions."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    try:
+        connection.send_result(msg["id"], await _recipe_out(entry, msg["recipe_id"]))
+    except _RecipeError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "tandoor/translate",
+        vol.Required("recipe_id"): vol.All(int, vol.Range(min=1)),
+        vol.Required("language"): vol.All(str, vol.Length(min=2, max=12)),
+        vol.Optional("from"): vol.All(str, vol.Length(min=2, max=12)),
+        vol.Optional("entity_id"): str,
+        vol.Optional("space"): str,
+    }
+)
+@websocket_api.async_response
+async def ws_translate(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """One recipe in full, translated to language by an AI task (translate.py); kept once translated."""
+    if (entry := _entry(hass, connection, msg)) is None:
+        return
+    runtime = entry.runtime_data
+    target = clean_code(msg["language"])
+    try:
+        recipe = await _recipe_out(entry, msg["recipe_id"])
+    except _RecipeError as err:
+        connection.send_error(msg["id"], err.code, str(err))
+        return
+    key = cache_key(recipe, target)
+    if key in runtime.translations:
+        runtime.translations.move_to_end(key)
+        connection.send_result(msg["id"], runtime.translations[key])
+        return
+    source = clean_code(msg["from"]) if msg.get("from") else "the language it is written in"
+    try:
+        translated = await translate_recipe(hass, recipe, source, target, msg.get("entity_id"))
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], "translation_failed", str(err))
+        return
+    runtime.translations[key] = translated
+    while len(runtime.translations) > CACHE_MOST:
+        runtime.translations.popitem(last=False)
+    connection.send_result(msg["id"], translated)
 
 
 @websocket_api.websocket_command({vol.Required("type"): "tandoor/links", vol.Optional("space"): str})

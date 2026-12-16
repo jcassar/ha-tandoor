@@ -125,6 +125,8 @@ def test_tandoor_card_file() -> None:
     # Cook mode: timer dials, the recipe's thumbnail, the other system's amounts and temperatures.
     assert 'class="dial"' in text and 'class="thumb"' in text
     assert "function tcconvert(" in text and "function tctemperatures(" in text
+    # A recipe in another language: guessed, then translated by tandoor/translate.
+    assert "function tclang(" in text and '"tandoor/translate"' in text
     meals = (TANDOOR_CARD_FILE.parent / "tandoor-meals-card.js").read_text(encoding="utf-8")
     assert "window.tandoorOpenRecipe" in meals and "data-recipe=" in meals
     assert "send_shopping_list" in meals and "services.whatsapp" in meals

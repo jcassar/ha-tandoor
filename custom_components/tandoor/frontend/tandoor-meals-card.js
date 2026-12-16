@@ -915,7 +915,12 @@ class TandoorMealsCard extends HTMLElement {
   _openRecipe(meal) {
     const id = Number(meal.dataset.recipe);
     if (window.tandoorOpenRecipe) {
-      window.tandoorOpenRecipe(this._hass, id, { space: this._config.space, servings: Number(meal.dataset.servings) || null });
+      window.tandoorOpenRecipe(this._hass, id, {
+        space: this._config.space,
+        servings: Number(meal.dataset.servings) || null,
+        translate: this._config.translate,
+        aiTask: this._config.ai_task,
+      });
       return;
     }
     const m = (this._meals || []).find((x) => x.recipe_id === id);

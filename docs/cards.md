@@ -127,7 +127,25 @@ type: custom:tandoor-card
 title: Tandoor        # optional
 folded: true          # optional: false to start unfolded
 space: Home           # optional: the space's name, when there are several
+translate: true       # optional: false to translate only when asked
+ai_task: ai_task.google_ai_task   # optional: the AI task that translates
 ```
+
+### A recipe in another language
+
+A recipe written in another language than yours (your Home Assistant profile's) says so above its title, French →
+English, and comes in your language: its name, description, keywords, ingredients and steps, translated by an AI
+task of Home Assistant (Settings → AI tasks; Google, OpenAI, Ollama…). Amounts, times and servings stay as they
+are, so the servings and cook mode work the same; cook mode reads the recipe as shown. **Show the original** goes
+back to the recipe as written, and back again.
+
+A recipe is translated once: Home Assistant keeps the translation until the recipe changes in Tandoor, or
+until it restarts. The language is told from the recipe's own words, for English, French, Spanish, Italian,
+German, Portuguese and Dutch; a recipe too short to tell is shown as written. Without an AI task that generates
+data, the recipe says it could not be translated and is shown as written.
+
+The recipe's texts go to the AI task you set up, so to its service when it is a cloud one. With `translate: false`,
+a recipe in another language waits for a tap on **Translate**. The meals card's recipes take the same options.
 
 ### Cook mode
 

@@ -206,6 +206,8 @@ class TandoorRuntime:
     images: dict[int, str | None] = field(default_factory=dict)
     # (recipe ID, size) -> a thumbnail (bytes, content type), the most recent last.
     thumbnails: OrderedDict[tuple[int, int], tuple[bytes, str]] = field(default_factory=OrderedDict)
+    # (recipe ID, its last change, language) -> the recipe translated (translate.py), the most recent last.
+    translations: OrderedDict[tuple[Any, ...], dict[str, Any]] = field(default_factory=OrderedDict)
 
 
 type TandoorConfigEntry = ConfigEntry[TandoorRuntime]

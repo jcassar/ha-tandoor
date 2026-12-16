@@ -50,7 +50,8 @@ until its time has passed, then tomorrow's breakfast), for automations, or to ha
 recipe import; unfolded, it searches your recipes and opens one to cook from: ingredients scaled to the servings you
 want, struck out as you go, and the steps, numbered. Cook mode puts a recipe over a kitchen tablet's whole screen, a
 step at a time in large text, with timers to start with a tap, amounts in cups and grams alike, and the screen kept
-on. And a ready-made Recipes dashboard to paste in.
+on. A recipe in another language comes in yours, translated by your Home Assistant's AI task (French → English),
+the original a tap away. And a ready-made Recipes dashboard to paste in.
 [Cards](https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md#tandoor)
 
 <p align="center">
@@ -103,7 +104,7 @@ find recipes by name, all from automations, scripts and the voice assistant.
 ## Safe to try
 
 - **Free and open source.** GPL-3.0 licensed, no account, nothing leaves your network but the shopping lists you
-  send to a phone.
+  send to a phone, and the recipes you have translated by a cloud AI task.
 - **Your token, your rights.** It uses a Tandoor API token you make, and can do only what that token's user can.
 - **Easy to remove.** Delete the integration, and its device and entities go with it. Delete the token in Tandoor.
 

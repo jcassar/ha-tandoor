@@ -48,6 +48,7 @@ const TC_ICONS = {
   minus: "M19,13H5V11H19V13Z",
   link: "M3.9,12C3.9,10.29 5.29,8.9 7,8.9H11V7H7A5,5 0 0,0 2,12A5,5 0 0,0 7,17H11V15.1H7C5.29,15.1 3.9,13.71 3.9,12M8,13H16V11H8V13M17,7H13V8.9H17C18.71,8.9 20.1,10.29 20.1,12C20.1,13.71 18.71,15.1 17,15.1H13V17H17A5,5 0 0,0 22,12A5,5 0 0,0 17,7Z",
   alert: "M13,13H11V7H13M13,17H11V15H13M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z",
+  translate: "M12.87,15.07L10.33,12.56L10.36,12.53C12.1,10.59 13.34,8.36 14.07,6H17V4H10V2H8V4H1V6H12.17C11.5,7.92 10.44,9.75 9,11.35C8.07,10.32 7.3,9.19 6.69,8H4.69C5.42,9.63 6.42,11.17 7.67,12.56L2.58,17.58L4,19L9,14L12.11,17.11L12.87,15.07M18.5,10H16.5L12,22H14L15.12,19H19.87L21,22H23L18.5,10M15.88,17L17.5,12.67L19.12,17H15.88Z",
   chef: "M12.5,1.5C10.73,1.5 9.17,2.67 8.67,4.37C8.14,4.13 7.58,4 7,4A4,4 0 0,0 3,8C3,9.82 4.24,11.41 6,11.87V19H19V11.87C20.76,11.41 22,9.82 22,8A4,4 0 0,0 18,4C17.42,4 16.86,4.13 16.33,4.37C15.83,2.67 14.27,1.5 12.5,1.5M12,10.5H13V17.5H12V10.5M9,12.5H10V17.5H9V12.5M15,12.5H16V17.5H15V12.5M6,20V21A1,1 0 0,0 7,22H18A1,1 0 0,0 19,21V20H6Z",
   close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
   left: "M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z",
@@ -63,6 +64,39 @@ const TC_ICONS = {
 
 const TC_DRAG = "application/x-tandoor-recipe";
 const TC_LIST = 12; // recipes shown at first, then this many more each time
+/** A recipe's language, guessed from its words: the language whose common little words it uses most, when it
+ * clearly does ("" when the text is too short or mixed). Enough to tell a French or Spanish recipe from an
+ * English one; the AI task translates from it. */
+const TC_WORDS = {
+  en: "the and of to with in for is until into then add cook minutes stir over from your about each".split(" "),
+  fr: "le la les et des du avec pour dans une est jusqu puis ajouter cuire faire sur pendant au aux votre".split(" "),
+  es: "el los las y del con para en una hasta luego añadir cocinar sobre durante al minutos agregar".split(" "),
+  it: "il lo gli e di della con per una fino poi aggiungere cuocere sul durante al minuti nel".split(" "),
+  de: "der die das und mit für ein eine bis dann zugeben kochen auf während minuten den dem im".split(" "),
+  pt: "o os as e do da com para em uma até depois adicionar cozinhar sobre durante ao minutos no".split(" "),
+  nl: "de het en van met voor een tot dan toevoegen koken op tijdens minuten in je".split(" "),
+};
+
+function tclang(text) {
+  const words = tcfold(text).split(/[^a-z]+/).filter(Boolean);
+  if (words.length < 12) return "";
+  const scores = Object.entries(TC_WORDS)
+    .map(([lang, list]) => [lang, words.filter((w) => list.includes(w)).length])
+    .sort((a, b) => b[1] - a[1]);
+  const [[best, top], [, next]] = scores;
+  return top >= 4 && top >= next * 1.5 ? best : "";
+}
+
+/** "fr" in the user's own words: "French". */
+function tclangname(code, shownIn) {
+  try {
+    const name = new Intl.DisplayNames([shownIn || "en"], { type: "language" }).of(code);
+    return name ? name.charAt(0).toUpperCase() + name.slice(1) : code;
+  } catch (err) {
+    return code;
+  }
+}
+
 const TC_SITE = /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i; // the source site, a keyword not worth showing
 
 const tcicon = (name, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${TC_ICONS[name]}"/></svg>`;
@@ -369,6 +403,14 @@ const TC_RECIPE_STYLE = `
   .toast { margin-top: 12px; padding: 10px 14px; border-radius: 12px; font-size: .88rem; display: flex; gap: 8px; align-items: center;
     background: rgba(var(--rgb-primary-color, 3, 169, 244), .12); color: var(--primary-text-color); }
   .toast.err { background: rgba(219, 68, 55, .12); color: var(--error-color, #db4437); }
+  .lang { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 12px; padding: 8px 12px; border-radius: 12px;
+    font-size: .85rem; background: rgba(var(--rgb-primary-color, 3, 169, 244), .1); color: var(--primary-text-color); }
+  .lang .icon { width: 18px; height: 18px; color: var(--primary-color); }
+  .lang span { flex: 1; min-width: 0; }
+  .lang button { font-weight: 600; color: var(--primary-color); }
+  .lang.busy .icon { animation: tc-pulse 1.2s ease infinite; }
+  .lang.err { background: rgba(219, 68, 55, .1); }
+  @keyframes tc-pulse { 50% { opacity: .35; } }
   @container (max-width: 560px) {
     .cols { grid-template-columns: 1fr; gap: 18px; }
     .hero { aspect-ratio: 16 / 9; }
@@ -587,7 +629,12 @@ class TandoorCard extends HTMLElement {
           this._renderBody();
         });
         pane.append(view);
-        view.show(this._hass, this._recipe, { space: this._config.space, back: true });
+        view.show(this._hass, this._recipe, {
+          space: this._config.space,
+          back: true,
+          translate: this._config.translate,
+          aiTask: this._config.ai_task,
+        });
       }
       return;
     }
@@ -691,8 +738,10 @@ class TandoorRecipe extends HTMLElement {
     this.shadowRoot.addEventListener("click", (e) => this._click(e));
   }
 
-  show(hass, id, { space, servings, back } = {}) {
+  show(hass, id, { space, servings, back, translate, aiTask } = {}) {
     this._hass = hass;
+    this._autoTranslate = translate !== false;
+    this._aiTask = aiTask || null;
     this._space = space;
     this._wanted = Number(servings) > 0 ? Math.round(Number(servings)) : null;
     this._back = !!back;
@@ -710,17 +759,75 @@ class TandoorRecipe extends HTMLElement {
     this._recipe = { loading: id };
     this._toast = null;
     this._done = new Set();
+    this._lang = null; // {from, to} when the recipe is not in the user's language
+    this._tr = null; // its translation: {busy} | {recipe} | {error}
+    this._original = false;
     this._render();
     try {
       const recipe = await this._msg("tandoor/recipe", { recipe_id: id });
       if (this._recipe?.loading !== id) return; // gone back meanwhile
       this._recipe = recipe;
       this._servings = this._wanted || recipe.servings || 1;
+      const to = String(this._hass.language || this._hass.locale?.language || "en").slice(0, 2).toLowerCase();
+      const from = tclang([recipe.name, recipe.description, ...recipe.steps.map((s) => s.instruction)].join(" "));
+      if (from && from !== to) {
+        this._lang = { from, to };
+        if (this._autoTranslate) this._translate();
+      }
     } catch (err) {
       if (this._recipe?.loading !== id) return;
       this._recipe = { error: err?.message || String(err) };
     }
     this._render();
+  }
+
+  /** The recipe in the user's language, from an AI task (tandoor/translate); kept by Home Assistant once made. */
+  async _translate() {
+    const id = this._recipe.id;
+    this._tr = { busy: true };
+    this._original = false;
+    this._render();
+    const extra = { recipe_id: id, language: this._lang.to, from: this._lang.from };
+    if (this._aiTask) extra.entity_id = this._aiTask;
+    try {
+      const recipe = await this._msg("tandoor/translate", extra);
+      if (this._recipe?.id !== id) return;
+      this._tr = { recipe };
+    } catch (err) {
+      if (this._recipe?.id !== id) return;
+      this._tr = { error: err?.message || String(err) };
+    }
+    this._render();
+  }
+
+  /** The recipe as shown: its translation, unless the original is asked for. */
+  get _view() {
+    return this._tr?.recipe && !this._original ? this._tr.recipe : this._recipe;
+  }
+
+  _langHtml() {
+    if (!this._lang) return "";
+    const to = this._lang.to;
+    const from = tclangname(this._lang.from, to);
+    const into = tclangname(to, to);
+    const t = this._tr;
+    let text;
+    let act = "";
+    if (t?.busy) text = `${from} → ${into} · translating…`;
+    else if (t?.error) {
+      text = `${from} → ${into} · not translated: ${tcesc(t.error)}`;
+      act = `<button data-act="translate">Try again</button>`;
+    } else if (t?.recipe && !this._original) {
+      text = `${from} → ${into}`;
+      act = `<button data-act="original">Show the original</button>`;
+    } else if (t?.recipe) {
+      text = `${from}, as written`;
+      act = `<button data-act="translation">Show in ${tcesc(into)}</button>`;
+    } else {
+      text = `In ${from}`;
+      act = `<button data-act="translate">Translate to ${tcesc(into)}</button>`;
+    }
+    return `<div class="lang ${t?.busy ? "busy" : ""} ${t?.error ? "err" : ""}">${tcicon("translate")}<span>${text}</span>${act}</div>`;
   }
 
   async _toShopping() {
@@ -768,7 +875,7 @@ class TandoorRecipe extends HTMLElement {
   }
 
   _recipeHtml() {
-    const r = this._recipe;
+    const r = this._recipe.steps ? this._view : this._recipe;
     const leave = this._back
       ? `<button class="btn flat" data-act="back">${tcicon("back")}Recipes</button>`
       : `<button class="round" data-act="close" title="Close" aria-label="Close">${tcicon("close")}</button>`;
@@ -778,6 +885,7 @@ class TandoorRecipe extends HTMLElement {
       return `${top}<div class="skel" style="aspect-ratio:16/7"></div><div class="msg">Opening the recipe…</div>`;
     }
     if (r.error) return `${top}<div class="msg err">Cannot open the recipe: ${tcesc(r.error)}</div>`;
+    const lang = this._langHtml();
     const scale = (this._servings || 1) / (r.servings || 1);
     const time = (label, icon, m) => (tcminutes(m) ? `<span title="${label}">${tcicon(icon)}${label} ${tcminutes(m)}</span>` : "");
     const keywords = (r.keywords || []).filter((k) => !TC_SITE.test(k));
@@ -817,6 +925,7 @@ class TandoorRecipe extends HTMLElement {
       : "";
     return `${top}
       <div class="pic hero">${tcicon("dish")}${r.image ? `<img data-src="${tcesc(r.image)}" data-size="960" alt="">` : ""}</div>
+      ${lang}
       <h2>${tcesc(r.name)}</h2>
       ${r.description ? `<p class="rdesc">${tcesc(r.description)}</p>` : ""}
       <div class="meta">
@@ -843,6 +952,12 @@ class TandoorRecipe extends HTMLElement {
 
   _click(e) {
     const act = e.target.closest("[data-act]")?.dataset.act;
+    if (act === "translate") return void this._translate();
+    if (act === "original" || act === "translation") {
+      this._original = act === "original";
+      this._render();
+      return;
+    }
     if (act === "back" || act === "close") {
       this.dispatchEvent(new CustomEvent(act));
       return;
@@ -875,7 +990,8 @@ class TandoorRecipe extends HTMLElement {
     if (!this._recipe?.steps) return;
     const view = document.createElement("tandoor-cook-view");
     const thumb = this._recipe.image ? this._pictureUrl(this._recipe.image, 160) : Promise.resolve("");
-    view.open(this._recipe, this._servings || this._recipe.servings || 1, this._done, thumb);
+    // Cook mode reads the recipe as shown: translated, or as written.
+    view.open(this._view, this._servings || this._recipe.servings || 1, this._done, thumb);
     view.addEventListener("closed", () => this._render());
   }
 
