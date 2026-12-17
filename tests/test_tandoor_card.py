@@ -132,3 +132,7 @@ def test_tandoor_card_file() -> None:
     assert "send_shopping_list" in meals and "services.whatsapp" in meals
     # A meal of a recipe in another language, in the user's (tandoor-card.js asks tandoor/translate).
     assert "tandoorRecipeInLanguage" in meals and "window.tandoorRecipeInLanguage =" in text
+    # A recipe added or deleted (the Recipes sensor's count changes): every card reads its list again.
+    recipes = (TANDOOR_CARD_FILE.parent / "tandoor-recipes-card.js").read_text(encoding="utf-8")
+    for js in (text, meals, recipes):
+        assert 'e.translation_key === "recipes"' in js and "RecipeStamp(hass)" in js

@@ -230,6 +230,12 @@ const STYLE = `
   @media (max-width: 450px) { .hint { display: none; } .push { padding: 0 16px; } .meta .chip:nth-of-type(n+2) { display: none; } }
 `;
 
+/** The recipe count of every Tandoor space (its Recipes sensor, read every minute): when it changes, a recipe was
+ *  added or deleted, and the card reads its list again. */
+const rcRecipeStamp = (hass) => Object.values(hass?.entities || {})
+  .filter((e) => e.platform === "tandoor" && e.translation_key === "recipes")
+  .map((e) => hass.states[e.entity_id]?.state).join(",");
+
 class TandoorRecipesCard extends HTMLElement {
   constructor() {
     super();
@@ -266,9 +272,14 @@ class TandoorRecipesCard extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    const stamp = rcRecipeStamp(hass);
     if (first) {
+      this._stamp = stamp;
       this._render();
       this._load();
+    } else if (stamp !== this._stamp && this._recipes) {
+      this._stamp = stamp;
+      if (!this._busy) this._load(true);
     }
   }
 
@@ -286,10 +297,13 @@ class TandoorRecipesCard extends HTMLElement {
 
   // ------------------------------------------------------------------ data
 
-  async _load() {
-    this._recipes = null;
+  /** The recipes (and the Joomla articles); quietly, without "Loading", when a recipe was added or deleted. */
+  async _load(quiet = false) {
+    if (!quiet) {
+      this._recipes = null;
+      this._render();
+    }
     this._error = "";
-    this._render();
     try {
       const msg = { type: "tandoor/recipes" };
       if (this._config.space) msg.space = this._config.space;

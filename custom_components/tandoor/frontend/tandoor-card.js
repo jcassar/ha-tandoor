@@ -420,6 +420,12 @@ const TC_RECIPE_STYLE = `
   @keyframes shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
 `;
 
+/** The recipe count of every Tandoor space (its Recipes sensor, read every minute): when it changes, a recipe was
+ *  added or deleted, and the card reads its list again. */
+const tcRecipeStamp = (hass) => Object.values(hass?.entities || {})
+  .filter((e) => e.platform === "tandoor" && e.translation_key === "recipes")
+  .map((e) => hass.states[e.entity_id]?.state).join(",");
+
 class TandoorCard extends HTMLElement {
   constructor() {
     super();
@@ -451,10 +457,15 @@ class TandoorCard extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    const stamp = tcRecipeStamp(hass);
     if (first) {
+      this._stamp = stamp;
       this._render();
       this._loadLinks();
       if (this._open) this._loadRecipes();
+    } else if (stamp !== this._stamp) {
+      this._stamp = stamp;
+      if (this._recipes) this._loadRecipes(true);
     }
   }
 
@@ -484,8 +495,9 @@ class TandoorCard extends HTMLElement {
     this._renderHeader();
   }
 
-  async _loadRecipes() {
-    if (this._recipes || this._loadingList) return;
+  /** The recipe list, once; again (in place, without "Loading") when a recipe was added or deleted. */
+  async _loadRecipes(again = false) {
+    if ((this._recipes && !again) || this._loadingList) return;
     this._loadingList = true;
     try {
       const answer = await this._msg("tandoor/recipes");
@@ -497,7 +509,7 @@ class TandoorCard extends HTMLElement {
     }
     this._loadingList = false;
     this._renderHeader();
-    this._renderBody();
+    if (!(again && this._recipe)) this._renderBody(); // a recipe open stays as it is
   }
 
   /** A recipe, opened in the card (tandoor-recipe); "Recipes" comes back to the list. */

@@ -303,6 +303,12 @@ const MEALS_STYLE = `
   }
 `;
 
+/** The recipe count of every Tandoor space (its Recipes sensor, read every minute): when it changes, a recipe was
+ *  added or deleted, and the card reads its list again. */
+const mealsRecipeStamp = (hass) => Object.values(hass?.entities || {})
+  .filter((e) => e.platform === "tandoor" && e.translation_key === "recipes")
+  .map((e) => hass.states[e.entity_id]?.state).join(",");
+
 class TandoorMealsCard extends HTMLElement {
   constructor() {
     super();
@@ -336,9 +342,15 @@ class TandoorMealsCard extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    const stamp = mealsRecipeStamp(hass);
     if (first) {
+      this._stamp = stamp;
       this._render();
       this._load(this._today);
+    } else if (stamp !== this._stamp) {
+      this._stamp = stamp;
+      this._recipes = null; // read again when a recipe is picked next, or now when the picker is open
+      if (this._sheet?.kind === "pick") this._loadPickList();
     }
   }
 
@@ -682,7 +694,11 @@ class TandoorMealsCard extends HTMLElement {
   async _openPick() {
     this._sheet = { kind: "pick", day: this._shownDay, query: "" };
     this._renderSheet(true);
-    if (this._recipes) return;
+    if (!this._recipes) await this._loadPickList();
+  }
+
+  /** The recipes to pick from. */
+  async _loadPickList() {
     try {
       const msg = { type: "tandoor/recipes" };
       if (this._config.space) msg.space = this._config.space;
