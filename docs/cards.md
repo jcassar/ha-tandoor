@@ -10,7 +10,7 @@ For the dashboard itself, the Tandoor icon is there for the sidebar: Settings �
 ## Today's meals
 
 <p align="center">
-  <img width="640" alt="The meals card: the day strip from Sunday 13 to Saturday 19 with Wednesday 16 chosen, and today's breakfast (Apricot Jam, past and dimmed), lunch (Quiche au poulet et champignons, marked NEXT) and dinner (Poulet à la crème), each with its picture, meal type, time, description, times, servings, keywords and note." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_meals.png">
+  <img width="640" alt="The meals card: the day strip from Sunday 13 to Saturday 19 with Wednesday 16 chosen, and today's breakfast (Apricot Jam, past and dimmed), lunch (Chicken and mushroom quiche, marked NEXT) and dinner (Creamy Chicken), both translated from French with a small translate mark, each with its picture, meal type, time, description, times, servings, keywords and note." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_meals.png">
 </p>
 
 What is planned today, with the recipes' pictures: each meal with its meal type and time, the recipe's name,
