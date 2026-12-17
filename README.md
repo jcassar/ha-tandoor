@@ -21,7 +21,7 @@ Talks straight to your own Tandoor. No cloud, no YAML.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_card_dark.png">
-    <img width="640" alt="The Recipes to Joomla card in a Home Assistant dashboard: a search box, filters by status (All, Not on Joomla, Changed, On Joomla), and the recipes with their picture, description, times, servings and keywords, three of them ticked, above the Publish now switch and the Push 3 to Joomla button." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_card.png">
+    <img width="640" alt="The Recipes to Joomla card in a Home Assistant dashboard: a search box, filters by status (All, Not on Joomla, Changed, On Joomla, Unpublished), and the recipes with their picture, description, times, servings and keywords, three of them ticked, above the Publish now switch and the Push 3 to Joomla button." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_card.png">
   </picture>
 </p>
 <p align="center"><sub>The recipe card: tick your recipes, push them to your Joomla site. Each one says whether it is
