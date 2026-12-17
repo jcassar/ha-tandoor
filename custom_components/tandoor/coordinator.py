@@ -15,6 +15,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -208,6 +209,8 @@ class TandoorRuntime:
     thumbnails: OrderedDict[tuple[int, int], tuple[bytes, str]] = field(default_factory=OrderedDict)
     # (recipe ID, its last change, language) -> the recipe translated (translate.py), the most recent last.
     translations: OrderedDict[tuple[Any, ...], dict[str, Any]] = field(default_factory=OrderedDict)
+    # Where the translations are saved, to be there after a restart (translate.py).
+    translations_store: Store[dict[str, Any]] | None = None
 
 
 type TandoorConfigEntry = ConfigEntry[TandoorRuntime]

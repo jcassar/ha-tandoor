@@ -7,6 +7,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -14,7 +15,8 @@ import pytest
 
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.tandoor import translate
 
@@ -152,3 +154,68 @@ def test_clean_code() -> None:
 async def test_translate_unknown_space(hass: HomeAssistant, setup_integration: MockConfigEntry, hass_ws_client) -> None:
     msg = await ask(hass_ws_client, hass, space="elsewhere")
     assert msg["error"]["code"] == "not_found"
+
+
+async def test_translate_keywords_once(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, mock_api, hass_ws_client
+) -> None:
+    """Two keywords that translate to one are shown once."""
+    keywords = [{"label": "Poulet"}, {"label": "Dîner"}, {"label": "poulet "}]
+    mock_api.get(f"{API}/recipe/17/", json={**RECIPE, "keywords": keywords})
+    ai_task(hass)
+    msg = await ask(hass_ws_client, hass)
+    assert msg["result"]["keywords"] == ["EN:Poulet", "EN:Dîner"]
+
+
+def test_unique_keeps_what_is_not_a_list() -> None:
+    assert translate._unique(None) is None and translate._unique(["A", 3, 3, "a"]) == ["A", 3, 3]
+
+
+async def test_translations_saved_and_back_after_restart(
+    hass: HomeAssistant, setup_integration: MockConfigEntry, mock_api, hass_ws_client, hass_storage
+) -> None:
+    """A translation is saved, there again once the integration is set up again, and deleted with it."""
+    mock_api.get(f"{API}/recipe/17/", json=RECIPE)
+    calls = ai_task(hass)
+    assert (await ask(hass_ws_client, hass))["success"]
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=translate.SAVE_DELAY + 1))
+    await hass.async_block_till_done()
+    key = f"tandoor.translations.{setup_integration.entry_id}"
+    saved = hass_storage[key]["data"]["translations"]
+    assert [(t["id"], t["updated_at"], t["language"]) for t in saved] == [(17, None, "en")]
+    assert saved[0]["recipe"]["name"] == "EN:Lasagna"
+
+    assert await hass.config_entries.async_reload(setup_integration.entry_id)
+    await hass.async_block_till_done()
+    assert list(setup_integration.runtime_data.translations) == [(17, None, "en")]
+    again = await ask(hass_ws_client, hass)
+    assert again["result"]["name"] == "EN:Lasagna" and len(calls) == 1
+
+    assert await hass.config_entries.async_remove(setup_integration.entry_id)
+    await hass.async_block_till_done()
+    assert key not in hass_storage
+
+
+async def test_translations_loaded_leave_out_bad_ones(
+    hass: HomeAssistant, mock_api, config_entry: MockConfigEntry, hass_storage
+) -> None:
+    """What cannot be read is left out, and no more than CACHE_MOST are kept."""
+    good = {"id": 5, "updated_at": "2026-12-01", "language": "EN", "recipe": {"name": "Soup"}}
+    hass_storage[f"tandoor.translations.{config_entry.entry_id}"] = {
+        "version": translate.STORAGE_VERSION,
+        "key": f"tandoor.translations.{config_entry.entry_id}",
+        "data": {
+            "translations": [
+                {"id": 4, "updated_at": None, "language": "en", "recipe": {"name": "Old"}},
+                "not a translation",
+                {"id": 6},
+                {"id": 7, "updated_at": None, "language": "en", "recipe": "not a recipe"},
+                good,
+            ]
+        },
+    }
+    config_entry.add_to_hass(hass)
+    with patch("custom_components.tandoor.translate.CACHE_MOST", 1):
+        assert await hass.config_entries.async_setup(config_entry.entry_id)
+        await hass.async_block_till_done()
+    assert dict(config_entry.runtime_data.translations) == {(5, "2026-12-01", "en"): {"name": "Soup"}}

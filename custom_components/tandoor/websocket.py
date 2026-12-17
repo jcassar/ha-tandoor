@@ -37,7 +37,7 @@ from .api import TandoorError, TandoorResponseError
 from .const import DOMAIN, IMAGE_URL
 from .coordinator import TandoorConfigEntry, meal_times, to_meal
 from .feed import feed_urls
-from .translate import CACHE_MOST, cache_key, clean_code, translate_recipe
+from .translate import CACHE_MOST, cache_key, clean_code, save_translations, translate_recipe
 
 MEALS_MOST_DAYS = 62
 SHOPPING_MOST = 100
@@ -342,7 +342,7 @@ async def ws_recipe(
 async def ws_translate(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """One recipe in full, translated to language by an AI task (translate.py); kept once translated."""
+    """One recipe in full, translated to language by an AI task (translate.py); kept (and saved) once translated."""
     if (entry := _entry(hass, connection, msg)) is None:
         return
     runtime = entry.runtime_data
@@ -366,6 +366,8 @@ async def ws_translate(
     runtime.translations[key] = translated
     while len(runtime.translations) > CACHE_MOST:
         runtime.translations.popitem(last=False)
+    if runtime.translations_store is not None:
+        save_translations(runtime.translations_store, runtime.translations)
     connection.send_result(msg["id"], translated)
 
 

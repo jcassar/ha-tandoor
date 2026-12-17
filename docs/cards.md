@@ -139,8 +139,8 @@ task of Home Assistant (Settings → AI tasks; Google, OpenAI, Ollama…). Amoun
 are, so the servings and cook mode work the same; cook mode reads the recipe as shown. **Show the original** goes
 back to the recipe as written, and back again.
 
-A recipe is translated once: Home Assistant keeps the translation until the recipe changes in Tandoor, or
-until it restarts. The language is told from the recipe's own words, for English, French, Spanish, Italian,
+A recipe is translated once: Home Assistant keeps the translation, through restarts, until the recipe changes
+in Tandoor (the last 50 recipes translated are kept; deleting the integration deletes them). The language is told from the recipe's own words, for English, French, Spanish, Italian,
 German, Portuguese and Dutch; a recipe too short to tell is shown as written. Without an AI task that generates
 data, the recipe says it could not be translated and is shown as written.
 

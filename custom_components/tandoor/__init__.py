@@ -19,6 +19,7 @@ from .coordinator import TandoorConfigEntry, TandoorCoordinator, TandoorRuntime
 from .feed import TandoorFeedView, new_token
 from .frontend import async_register_frontend
 from .services import async_setup_services
+from .translate import load_translations, translation_store
 from .websocket import async_setup_websocket
 
 PLATFORMS: list[Platform] = [Platform.CALENDAR, Platform.SENSOR, Platform.TODO]
@@ -54,8 +55,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: TandoorConfigEntry) -> b
         ) from err
     version = await client.async_get_version()
     coordinator = TandoorCoordinator(hass, entry, client)
+    store = translation_store(hass, entry.entry_id)
     entry.runtime_data = TandoorRuntime(
-        client=client, space=space, version=version, coordinator=coordinator
+        client=client,
+        space=space,
+        version=version,
+        coordinator=coordinator,
+        translations=await load_translations(store),
+        translations_store=store,
     )
     await coordinator.async_config_entry_first_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -65,3 +72,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: TandoorConfigEntry) -> b
 async def async_unload_entry(hass: HomeAssistant, entry: TandoorConfigEntry) -> bool:
     """Disconnects."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: TandoorConfigEntry) -> None:
+    """Deletes the translations saved for this Tandoor space."""
+    await translation_store(hass, entry.entry_id).async_remove()

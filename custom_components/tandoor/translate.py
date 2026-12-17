@@ -4,7 +4,8 @@ The recipe view (frontend/tandoor-card.js) guesses a recipe's language from its 
 it asks tandoor/translate for the recipe in the user's language. Every text of the recipe (name, description,
 keywords, steps, ingredients' units, foods and notes) goes to the AI task as one JSON object, numbered, and comes
 back translated; amounts, times and the rest stay as they are. A translation is kept for the recipe as it was
-(its last change) and the language, so a recipe is translated once.
+(its last change) and the language, so a recipe is translated once, and saved in Home Assistant's storage
+(.storage/tandoor.translations.<entry>), so it is still there after a restart.
 
 The AI task is the one given, else Home Assistant's own choice for AI tasks, else the first AI task entity that
 generates data (Home Assistant's choice may name one that is gone).
@@ -18,15 +19,19 @@ from __future__ import annotations
 import copy
 import json
 import re
+from collections import OrderedDict
 from typing import Any
 
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.storage import Store
 
 AI_TASK = "ai_task"
 GENERATE_DATA = 1  # AITaskEntityFeature.GENERATE_DATA
 CACHE_MOST = 50
+STORAGE_VERSION = 1
+SAVE_DELAY = 10  # seconds: a few translations in a row are written once
 
 # The texts of an ingredient that are words, not amounts.
 INGREDIENT_TEXTS = ("header", "unit", "unit_plural", "food", "food_plural", "note", "text")
@@ -143,7 +148,24 @@ async def translate_recipe(
         for key in path[:-1]:
             node = node[key]
         node[path[-1]] = new
+    out["keywords"] = _unique(out.get("keywords"))
     out["translated"] = {"from": source, "to": target}
+    return out
+
+
+def _unique(keywords: Any) -> Any:
+    """The keywords once each: two keywords may translate to one ("Poulet" and "poulet" to "Chicken")."""
+    if not isinstance(keywords, list):
+        return keywords
+    seen: set[str] = set()
+    out = []
+    for keyword in keywords:
+        folded = keyword.strip().casefold() if isinstance(keyword, str) else None
+        if folded is not None and folded in seen:
+            continue
+        if folded is not None:
+            seen.add(folded)
+        out.append(keyword)
     return out
 
 
@@ -155,3 +177,40 @@ def cache_key(recipe: dict[str, Any], target: str) -> tuple[Any, ...]:
 def clean_code(code: str) -> str:
     """"en-US" -> "en"."""
     return re.split(r"[-_]", code.strip().lower(), maxsplit=1)[0]
+
+
+def translation_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Where one Tandoor space's translations are saved."""
+    return Store(hass, STORAGE_VERSION, f"tandoor.translations.{entry_id}")
+
+
+async def load_translations(store: Store[dict[str, Any]]) -> OrderedDict[tuple[Any, ...], dict[str, Any]]:
+    """The translations saved, the most recent last; one that cannot be read is left out."""
+    kept: OrderedDict[tuple[Any, ...], dict[str, Any]] = OrderedDict()
+    data = await store.async_load()
+    for item in (data or {}).get("translations") or []:
+        try:
+            key = (item["id"], item["updated_at"], str(item["language"]).lower())
+            recipe = item["recipe"]
+        except (KeyError, TypeError):
+            continue
+        if isinstance(recipe, dict):
+            kept[key] = recipe
+    while len(kept) > CACHE_MOST:
+        kept.popitem(last=False)
+    return kept
+
+
+def save_translations(
+    store: Store[dict[str, Any]], kept: OrderedDict[tuple[Any, ...], dict[str, Any]]
+) -> None:
+    """Saves the translations a little later (and at the latest when Home Assistant stops)."""
+    store.async_delay_save(
+        lambda: {
+            "translations": [
+                {"id": key[0], "updated_at": key[1], "language": key[2], "recipe": recipe}
+                for key, recipe in kept.items()
+            ]
+        },
+        SAVE_DELAY,
+    )
