@@ -8,6 +8,10 @@ Every card is set up in Home Assistant's visual editor: the card picker shows a 
 (its title, the Tandoor space, the translation, and each card's own) are a form, with no YAML to write. The YAML
 below does the same, for those who prefer it.
 
+<p align="center">
+  <img width="560" alt="The Recipes to Joomla card's visual editor: Title, Script run for each recipe (Tandoor recipe to Joomla), Tandoor space, Joomla category ID 10 and List height 520 px, each with its help line." src="https://raw.githubusercontent.com/jcassar/ha-tandoor/main/images/screenshot_editor.png">
+</p>
+
 For the dashboard itself, the Tandoor icon is there for the sidebar: Settings → Dashboards → the dashboard → Icon
 `tandoor:logo`. It works in any icon field.
 
