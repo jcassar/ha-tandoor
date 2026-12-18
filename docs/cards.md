@@ -4,6 +4,10 @@
 The integration brings its cards with it: no resource to add, no other download. After installing or updating it,
 restart Home Assistant and reload the page. Then edit a dashboard → **Add card** → search for **Tandoor**.
 
+Every card is set up in Home Assistant's visual editor: the card picker shows a preview, and the card's settings
+(its title, the Tandoor space, the translation, and each card's own) are a form, with no YAML to write. The YAML
+below does the same, for those who prefer it.
+
 For the dashboard itself, the Tandoor icon is there for the sidebar: Settings → Dashboards → the dashboard → Icon
 `tandoor:logo`. It works in any icon field.
 

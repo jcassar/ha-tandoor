@@ -440,7 +440,11 @@ class TandoorCard extends HTMLElement {
   }
 
   static getStubConfig() {
-    return {};
+    return { folded: false };
+  }
+
+  static getConfigElement() {
+    return window.tandoorCardEditor(TC_FORM);
   }
 
   setConfig(config) {
@@ -1607,6 +1611,95 @@ class TandoorCookView extends HTMLElement {
 
 if (!customElements.get("tandoor-cook-view")) customElements.define("tandoor-cook-view", TandoorCookView);
 
+/** The visual editor of the integration's cards: Home Assistant's own form (ha-form). Each card gives its form
+ *  (getConfigElement): the fields' schema, labels, help lines and defaults; the defaults are shown filled in, as the
+ *  card uses them, and an option left empty is taken out of the card's YAML. */
+class TandoorCardEditor extends HTMLElement {
+  setConfig(config) {
+    this._config = { ...config };
+    this._update();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._update();
+  }
+
+  async _update() {
+    if (!this._config || !this._hass || !this.form) return;
+    if (!this._form) {
+      // ha-form is Home Assistant's; it comes with the card editors, which loadCardHelpers can bring in.
+      if (!customElements.get("ha-form") && window.loadCardHelpers) {
+        const helpers = await window.loadCardHelpers();
+        const entities = await helpers.createCardElement({ type: "entities", entities: [] });
+        await entities.constructor.getConfigElement?.();
+      }
+      if (this._form) return;
+      const { schema, labels = {}, help = {} } = this.form;
+      this._form = document.createElement("ha-form");
+      this._form.schema = schema;
+      this._form.computeLabel = (item) => labels[item.name] || item.name;
+      this._form.computeHelper = (item) => help[item.name] || "";
+      this._form.addEventListener("value-changed", (ev) => this._changed(ev));
+      this.append(this._form);
+    }
+    this._form.hass = this._hass;
+    this._form.data = { ...(this.form.defaults || {}), ...this._config };
+  }
+
+  _changed(ev) {
+    ev.stopPropagation();
+    const config = { ...this._config, ...ev.detail.value };
+    for (const [key, value] of Object.entries(config)) {
+      if (value === undefined || value === null || value === "") delete config[key];
+    }
+    this._config = config;
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
+  }
+}
+
+if (!customElements.get("tandoor-card-editor")) customElements.define("tandoor-card-editor", TandoorCardEditor);
+
+/** A card's editor, with its form (tandoor-card-editor). */
+window.tandoorCardEditor = (form) => {
+  const editor = document.createElement("tandoor-card-editor");
+  editor.form = form;
+  return editor;
+};
+
+/** Fields every card has: which Tandoor space, and the translation of a recipe in another language. */
+const TC_SPACE_FIELD = { name: "space", selector: { config_entry: { integration: "tandoor" } } };
+const TC_TRANSLATE_FIELDS = [
+  { name: "translate", selector: { boolean: {} } },
+  { name: "ai_task", selector: { entity: { domain: "ai_task" } } },
+];
+window.tandoorEditorFields = { space: TC_SPACE_FIELD, translate: TC_TRANSLATE_FIELDS };
+window.tandoorEditorText = {
+  labels: {
+    title: "Title",
+    space: "Tandoor space",
+    translate: "Translate a recipe in another language",
+    ai_task: "AI task that translates",
+  },
+  help: {
+    space: "Only needed with several Tandoor spaces: the first one otherwise.",
+    translate: "Off: shown as written, translated only when asked.",
+    ai_task: "Empty: Home Assistant's default AI task, else the first one that generates data.",
+  },
+};
+
+const TC_FORM = {
+  schema: [
+    { name: "title", selector: { text: {} } },
+    TC_SPACE_FIELD,
+    { name: "folded", selector: { boolean: {} } },
+    ...TC_TRANSLATE_FIELDS,
+  ],
+  labels: { ...window.tandoorEditorText.labels, folded: "Start folded" },
+  help: { ...window.tandoorEditorText.help, folded: "Folded: a bar that opens to the recipes; each device remembers it." },
+  defaults: { title: "Tandoor", folded: true, translate: true },
+};
+
 if (!customElements.get("tandoor-card")) {
   customElements.define("tandoor-card", TandoorCard);
   window.customCards = window.customCards || [];
@@ -1614,7 +1707,7 @@ if (!customElements.get("tandoor-card")) {
     type: "tandoor-card",
     name: "Tandoor",
     description: "Search the Tandoor recipes and read one, ingredients and steps, with shortcuts to Tandoor's meal plan and shopping list. Folds into a bar.",
-    preview: false,
+    preview: true,
     documentationURL: "https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md",
   });
 }

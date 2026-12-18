@@ -136,3 +136,8 @@ def test_tandoor_card_file() -> None:
     recipes = (TANDOOR_CARD_FILE.parent / "tandoor-recipes-card.js").read_text(encoding="utf-8")
     for js in (text, meals, recipes):
         assert 'e.translation_key === "recipes"' in js and "RecipeStamp(hass)" in js
+    # Every card has a visual editor (tandoor-card-editor, on ha-form) and shows in the card picker with a preview.
+    assert 'customElements.define("tandoor-card-editor"' in text and 'createElement("ha-form")' in text
+    for js in (text, meals, recipes):
+        assert "static getConfigElement()" in js and "window.tandoorCardEditor(" in js
+        assert "static getStubConfig()" in js and "preview: true" in js and "preview: false" not in js

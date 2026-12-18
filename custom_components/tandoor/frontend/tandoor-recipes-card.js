@@ -260,6 +260,33 @@ class TandoorRecipesCard extends HTMLElement {
     return { script: "script.tandoor_recipe_to_joomla" };
   }
 
+  /** The visual editor (tandoor-card-editor, in tandoor-card.js). */
+  static getConfigElement() {
+    const text = window.tandoorEditorText;
+    return window.tandoorCardEditor({
+      schema: [
+        { name: "title", selector: { text: {} } },
+        { name: "script", required: true, selector: { entity: { domain: "script" } } },
+        window.tandoorEditorFields.space,
+        { name: "joomla_category", selector: { number: { min: 1, step: 1, mode: "box" } } },
+        { name: "height", selector: { number: { min: 200, max: 2000, step: 10, mode: "box", unit_of_measurement: "px" } } },
+      ],
+      labels: {
+        ...text.labels,
+        script: "Script run for each recipe",
+        joomla_category: "Joomla category ID",
+        height: "List height",
+      },
+      help: {
+        ...text.help,
+        script: "The script of the Joomla guide (script.tandoor_recipe_to_joomla).",
+        joomla_category: "The category the recipes go to: shows which recipes are on Joomla, and whether they changed since.",
+        height: "Before the list scrolls.",
+      },
+      defaults: { title: "Recipes to Joomla", script: "script.tandoor_recipe_to_joomla", height: 520 },
+    });
+  }
+
   setConfig(config) {
     this._config = { title: "Recipes to Joomla", script: "script.tandoor_recipe_to_joomla", height: 520, ...config };
     if (this._config.joomla_category !== undefined && !(Number(this._config.joomla_category) > 0)) {
@@ -684,7 +711,7 @@ if (!customElements.get("tandoor-recipes-card")) {
     type: "tandoor-recipes-card",
     name: "Tandoor recipes to Joomla",
     description: "Choose Tandoor recipes, with their pictures, and push them to Joomla.",
-    preview: false,
+    preview: true,
     documentationURL: "https://github.com/jcassar/ha-tandoor/blob/main/docs/joomla.md#choose-recipes-on-a-dashboard",
   });
 }

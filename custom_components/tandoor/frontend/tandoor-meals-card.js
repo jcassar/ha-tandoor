@@ -334,6 +334,29 @@ class TandoorMealsCard extends HTMLElement {
     return {};
   }
 
+  /** The visual editor (tandoor-card-editor, in tandoor-card.js). */
+  static getConfigElement() {
+    const { space, translate } = window.tandoorEditorFields;
+    const text = window.tandoorEditorText;
+    return window.tandoorCardEditor({
+      schema: [
+        { name: "title", selector: { text: {} } },
+        space,
+        ...translate,
+        { name: "whatsapp", selector: { text: { type: "tel" } } },
+        { name: "send_to", selector: { object: {} } },
+      ],
+      labels: { ...text.labels, whatsapp: "WhatsApp number or group", send_to: "Phones to send the shopping list to" },
+      help: {
+        ...text.help,
+        title: "Empty: \"Today's meals\" on today, \"Meals\" on the other days.",
+        whatsapp: "With its country code (15125550123): the number to send to until one is typed; each device remembers it.",
+        send_to: "Instead of the phones found: a list of { to: notify.mobile_app_xxx, name: My phone }.",
+      },
+      defaults: { translate: true },
+    });
+  }
+
   setConfig(config) {
     this._config = { ...config };
     if (this.shadowRoot.childElementCount) this._render();
@@ -1053,7 +1076,7 @@ if (!customElements.get("tandoor-meals-card")) {
     type: "tandoor-meals-card",
     name: "Tandoor meals",
     description: "Today's meals from the Tandoor meal plan, with the recipes' pictures; and any other day.",
-    preview: false,
+    preview: true,
     documentationURL: "https://github.com/jcassar/ha-tandoor/blob/main/docs/cards.md",
   });
 }
