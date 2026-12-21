@@ -1,6 +1,6 @@
 /* The Tandoor Recipes icon set, for any icon field in Home Assistant (a dashboard's, a view's, a card's): tandoor:logo.
-   One colour, as every icon in Home Assistant, following the theme: the CSI monitor with its stand and plug, a
-   steaming pot on the screen, and the bolt. The colour version is the integration's brand icon.
+   One color, as every icon in Home Assistant, following the theme: the CSI monitor with its stand and plug, a
+   steaming pot on the screen, and the bolt. The color version is the integration's brand icon.
 
    Copyright (c) 2026 Cassar & Son Industries L.L.C.
    SPDX-License-Identifier: GPL-3.0-or-later */

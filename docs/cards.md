@@ -172,7 +172,7 @@ the recipe's picture at the top.
 
 - **Get ready** first: the times, the servings, and the ingredients for those servings, to tick off as you take
   them out (the same ones are struck out back in the card).
-- **Both systems**: an amount in grams, millilitres, ounces, pounds, cups, pints… has the other system's after it
+- **Both systems**: an amount in grams, milliliters, ounces, pounds, cups, pints… has the other system's after it
   ("¼ cup ≈ 60 ml", "500 g ≈ 1.1 lb"), and an oven temperature in a step its other scale ("400 degrees F (205 °C)").
   Teaspoons and tablespoons stay as they are.
 - Then **one step at a time**: its own ingredients, then its text. **Next** and **Back**, a swipe, or the arrow

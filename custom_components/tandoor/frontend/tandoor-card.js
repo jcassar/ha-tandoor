@@ -217,7 +217,7 @@ function tcconvert(amount, unit) {
   const known = TC_UNITS[key];
   if (!known) return "";
   const [kind, factor] = known;
-  const base = amount * factor; // grams, millilitres or centimetres for metric; grams or millilitres for imperial
+  const base = amount * factor; // grams, milliliters or centimeters for metric; grams or milliliters for imperial
   if (kind === "g") {
     const oz = base / 28.3495;
     return oz >= 16 ? `${tcround(oz / 16)} lb` : `${tcround(oz)} oz`;
