@@ -1,4 +1,4 @@
-"""The coordinator: Tandoor's recipe count, meal plan and shopping list, read once a minute.
+"""The coordinator: Tandoor's recipe count, meal plan, shopping list and pantry, read once a minute.
 
 Copyright (c) 2026 Cassar & Son Industries L.L.C.
 SPDX-License-Identifier: GPL-3.0-or-later
@@ -165,12 +165,51 @@ def to_item(raw: dict[str, Any]) -> ShoppingItem:
 
 
 @dataclass
+class PantryItem:
+    """One pantry entry."""
+
+    id: int
+    food: str
+    amount: float
+    unit: str
+    expires: date | None
+    location: str
+    note: str
+
+    @property
+    def summary(self) -> str:
+        """"500 g lentils"."""
+        return " ".join(part for part in (format_amount(self.amount), self.unit, self.food) if part)
+
+
+def to_pantry_item(raw: dict[str, Any]) -> PantryItem:
+    """A pantry entry from Tandoor's JSON."""
+    food = raw.get("food") if isinstance(raw.get("food"), dict) else {}
+    unit = raw.get("unit") if isinstance(raw.get("unit"), dict) else {}
+    location = raw.get("inventory_location") if isinstance(raw.get("inventory_location"), dict) else {}
+    try:
+        amount = float(raw.get("amount") or 0)
+    except (TypeError, ValueError):
+        amount = 0.0
+    return PantryItem(
+        id=int(raw.get("id") or 0),
+        food=str(food.get("name") or ""),
+        amount=amount,
+        unit=str(unit.get("name") or ""),
+        expires=parse_day(raw.get("expires")),
+        location=", ".join(str(part) for part in (location.get("name"), raw.get("sub_location")) if part),
+        note=str(raw.get("note") or "").strip(),
+    )
+
+
+@dataclass
 class TandoorData:
     """What the coordinator read."""
 
     recipe_count: int
     meals: list[Meal] = field(default_factory=list)
     shopping: list[ShoppingItem] = field(default_factory=list)
+    pantry: list[PantryItem] | None = None  # None: this Tandoor has no pantry
 
     def meals_on(self, day: date) -> list[Meal]:
         """The meals planned on a day (an entry over several days counts on each)."""
@@ -217,7 +256,7 @@ type TandoorConfigEntry = ConfigEntry[TandoorRuntime]
 
 
 class TandoorCoordinator(DataUpdateCoordinator[TandoorData]):
-    """Reads the recipe count, the meal plan (yesterday to two weeks ahead) and the shopping list."""
+    """Reads the recipe count, the meal plan (yesterday to two weeks ahead), the shopping list and the pantry."""
 
     config_entry: TandoorConfigEntry
 
@@ -239,6 +278,7 @@ class TandoorCoordinator(DataUpdateCoordinator[TandoorData]):
                 today - timedelta(days=1), today + timedelta(days=MEAL_PLAN_DAYS)
             )
             entries = await self.client.async_shopping_entries()
+            stock = await self.client.async_pantry_entries()
         except TandoorAuthError as err:
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="auth_failed"
@@ -254,4 +294,5 @@ class TandoorCoordinator(DataUpdateCoordinator[TandoorData]):
             key=Meal.sort_key,
         )
         shopping = [to_item(raw) for raw in entries]
-        return TandoorData(recipe_count=count, meals=meals, shopping=shopping)
+        pantry = None if stock is None else [to_pantry_item(raw) for raw in stock]
+        return TandoorData(recipe_count=count, meals=meals, shopping=shopping, pantry=pantry)

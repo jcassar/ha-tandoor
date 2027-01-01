@@ -78,8 +78,9 @@ def meal_plans(today: date | None = None) -> list[dict[str, Any]]:
     ]
 
 
-def mock_tandoor(aioclient_mock: AiohttpClientMocker, **kw: Any) -> None:
-    """Tandoor's answers. kw (such as exc= or status=) replaces the space's answer (the token check)."""
+def mock_tandoor(aioclient_mock: AiohttpClientMocker, pantry: dict[str, Any] | None = None, **kw: Any) -> None:
+    """Tandoor's answers. kw (such as exc= or status=) replaces the space's answer (the token check), pantry= the
+    pantry's."""
     aioclient_mock.clear_requests()
     aioclient_mock.get(f"{URL}/openapi/", text=OPENAPI_HEAD)
     if kw:
@@ -91,6 +92,7 @@ def mock_tandoor(aioclient_mock: AiohttpClientMocker, **kw: Any) -> None:
     aioclient_mock.get(f"{API}/meal-plan/", json=page(meal_plans()))
     aioclient_mock.get(f"{API}/meal-type/", json=page(load("meal_types.json")))
     aioclient_mock.get(f"{API}/shopping-list-entry/", json=page(load("shopping.json")))
+    aioclient_mock.get(f"{API}/inventory-entry/", **(pantry or {"json": page(load("pantry.json"))}))
 
 
 @pytest.fixture(autouse=True)

@@ -22,6 +22,9 @@
     "todo": {
       "shopping": {
         "default": "mdi:cart-outline"
+      },
+      "pantry": {
+        "default": "mdi:fridge-outline"
       }
     }
   },

@@ -16,6 +16,9 @@ UPDATE_INTERVAL = timedelta(seconds=60)
 # The meal plan the coordinator keeps: from yesterday to this many days ahead.
 MEAL_PLAN_DAYS = 14
 
+# Tandoor's pantry takes no entry without a unit: the one for an item written without ("2 limes").
+PANTRY_UNIT = "piece"
+
 ATTR_CONFIG_ENTRY_ID = "config_entry_id"
 
 # The recipe picker card (frontend/tandoor-recipes-card.js) and the pictures it shows.

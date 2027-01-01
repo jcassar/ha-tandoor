@@ -30,12 +30,12 @@ import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .api import TandoorError, TandoorResponseError
 from .const import DOMAIN, IMAGE_URL
 from .coordinator import TandoorConfigEntry, meal_times, to_meal
+from .entity import shopping_list_entity
 from .feed import feed_urls
 from .translate import CACHE_MOST, cache_key, clean_code, save_translations, translate_recipe
 
@@ -172,14 +172,7 @@ async def ws_meals(
     meals.sort(key=lambda m: m[0])
     data = runtime.coordinator.data
     to_buy = data.to_buy if data else []
-    todo = next(
-        (
-            e.entity_id
-            for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-            if e.domain == "todo"
-        ),
-        None,
-    )
+    todo = shopping_list_entity(hass, entry)
     connection.send_result(
         msg["id"],
         {

@@ -193,6 +193,95 @@ async def test_shopping_todo_edges(
         await entity.async_delete_todo_items(["101"])
 
 
+async def test_pantry_todo(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, loaded: MockConfigEntry
+) -> None:
+    """The pantry as a To-do list: read, add, change the expiry date, use up and remove."""
+    entity_id = f"todo.{PREFIX}_pantry"
+    target = {"entity_id": entity_id}
+    assert hass.states.get(entity_id).state == "3"
+    items = await hass.services.async_call(
+        TODO_DOMAIN, "get_items", {}, target=target, blocking=True, return_response=True
+    )
+    assert [(i["summary"], i.get("due"), i.get("description")) for i in items[entity_id]["items"]] == [
+        ("1 piece cauliflower", "2026-12-18", "Fridge"),
+        ("500 g peas", "2027-03-01", "Freezer, Drawer 2\nOpened"),
+        ("1.5 kg lentils", None, "Shelf"),
+    ]
+
+    shelf = {"id": 3, "name": "Shelf", "is_freezer": False}
+    aioclient_mock.get(f"{API}/inventory-location/", json=page([{"id": 4, "name": "Freezer", "is_freezer": True}, shelf]))
+    aioclient_mock.post(
+        f"{API}/ingredient-parser/post/",
+        json={"ingredients": [{"amount": 0, "unit": None, "food": {"name": "tofu"}}]},
+    )
+    aioclient_mock.post(f"{API}/inventory-entry/", json={"id": 204})
+    aioclient_mock.patch(f"{API}/inventory-entry/202/", json={})
+    aioclient_mock.delete(f"{API}/inventory-entry/203/", status=204)
+
+    # No amount and no unit: Tandoor would hide the one and refuse the other.
+    await hass.services.async_call(
+        TODO_DOMAIN, "add_item", {"item": "tofu", "due_date": "2026-12-20"}, target=target, blocking=True
+    )
+    assert calls(aioclient_mock, "post", "inventory-entry")[-1][2] == {
+        "food": {"name": "tofu"}, "amount": 1, "unit": {"name": "piece"},
+        "inventory_location": shelf, "expires": "2026-12-20",
+    }
+    for change, sent in (
+        ({"due_date": "2027-01-15"}, {"expires": "2027-01-15"}),
+        ({"due_date": None}, {"expires": None}),
+        ({"status": "completed"}, {"amount": 0}),
+        ({"rename": "tofu"}, {"food": {"name": "tofu"}, "amount": 1, "unit": {"name": "piece"}}),
+    ):
+        await hass.services.async_call(
+            TODO_DOMAIN, "update_item", {"item": "202", **change}, target=target, blocking=True
+        )
+        assert calls(aioclient_mock, "patch", "inventory-entry/202/")[-1][2] == sent
+    await hass.services.async_call(TODO_DOMAIN, "remove_item", {"item": ["203"]}, target=target, blocking=True)
+    assert calls(aioclient_mock, "delete", "inventory-entry/203/")
+
+
+async def test_pantry_todo_errors(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, loaded: MockConfigEntry
+) -> None:
+    """A pantry without a location, an item that is gone and a refused request raise."""
+    from homeassistant.components.todo import TodoItem, TodoItemStatus
+
+    entity = hass.data["entity_components"]["todo"].get_entity(f"todo.{PREFIX}_pantry")
+    aioclient_mock.get(f"{API}/inventory-location/", json=page([]))
+    with pytest.raises(HomeAssistantError) as raised:
+        await entity.async_create_todo_item(TodoItem(summary="tofu"))
+    assert raised.value.translation_key == "no_pantry_location"
+    await entity.async_create_todo_item(TodoItem(summary="  "))  # nothing to add
+    with pytest.raises(HomeAssistantError) as raised:
+        await entity.async_update_todo_item(TodoItem(uid="999", summary="x"))
+    assert raised.value.translation_key == "pantry_item_not_found"
+
+    aioclient_mock.clear_requests()
+    mock_tandoor(aioclient_mock)
+    aioclient_mock.get(f"{API}/inventory-location/", status=500)
+    aioclient_mock.patch(f"{API}/inventory-entry/201/", status=400, json={"amount": ["bad"]})
+    aioclient_mock.delete(f"{API}/inventory-entry/201/", status=404, json={"detail": "Not found."})
+    with pytest.raises(HomeAssistantError):
+        await entity.async_create_todo_item(TodoItem(summary="tofu"))
+    with pytest.raises(HomeAssistantError, match="bad"):
+        await entity.async_update_todo_item(TodoItem(uid="201", status=TodoItemStatus.COMPLETED))
+    with pytest.raises(HomeAssistantError, match="Not found"):
+        await entity.async_delete_todo_items(["201"])
+
+
+async def test_no_pantry(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, config_entry: MockConfigEntry
+) -> None:
+    """Before Tandoor 2.6 there is no pantry: the rest works without it."""
+    mock_tandoor(aioclient_mock, pantry={"status": 404})
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(f"todo.{PREFIX}_shopping_list").state == "2"
+    assert hass.states.get(f"todo.{PREFIX}_pantry") is None
+
+
 async def test_calendar(
     hass: HomeAssistant,
     loaded: MockConfigEntry,
@@ -236,6 +325,7 @@ async def test_calendar_no_upcoming_meal(
     aioclient_mock.get(f"{API}/recipe/", json={"count": 0, "results": []})
     aioclient_mock.get(f"{API}/meal-plan/", json=page([]))
     aioclient_mock.get(f"{API}/shopping-list-entry/", json=page([]))
+    aioclient_mock.get(f"{API}/inventory-entry/", json=page([]))
     async_fire_time_changed(hass, dt_util.utcnow() + UPDATE_INTERVAL)
     await hass.async_block_till_done()
     assert hass.states.get(f"calendar.{PREFIX}_meal_plan").state == "off"

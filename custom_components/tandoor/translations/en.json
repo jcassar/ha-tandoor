@@ -85,6 +85,9 @@
     "todo": {
       "shopping": {
         "name": "Shopping list"
+      },
+      "pantry": {
+        "name": "Pantry"
       }
     }
   },
@@ -103,6 +106,12 @@
     },
     "item_not_found": {
       "message": "That shopping list entry is no longer on the list."
+    },
+    "pantry_item_not_found": {
+      "message": "That item is no longer in the pantry."
+    },
+    "no_pantry_location": {
+      "message": "Tandoor's pantry has no location yet. Add one in Tandoor (Pantry)."
     },
     "entry_not_found": {
       "message": "No Tandoor space is set up with that ID."

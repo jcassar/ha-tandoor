@@ -370,6 +370,7 @@ async def test_two_spaces_need_a_choice(
         ("recipe/", {"count": 0, "results": []}),
         ("meal-plan/", {"count": 0, "next": None, "results": []}),
         ("shopping-list-entry/", {"count": 0, "next": None, "results": []}),
+        ("inventory-entry/", {"count": 0, "next": None, "results": []}),
     ):
         aioclient_mock.get(f"{other_url}/api/{path}", json=body)
     aioclient_mock.get(f"{other_url}/openapi/", status=404)

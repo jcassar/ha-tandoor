@@ -1,0 +1,5 @@
+[
+ {"id": 201, "inventory_location": {"id": 3, "name": "Shelf", "is_freezer": false}, "sub_location": null, "code": "C9", "food": {"id": 11, "name": "lentils"}, "unit": {"id": 1, "name": "kg"}, "amount": 1.5, "expires": null, "note": null},
+ {"id": 202, "inventory_location": {"id": 4, "name": "Freezer", "is_freezer": true}, "sub_location": "Drawer 2", "code": "CA", "food": {"id": 12, "name": "peas"}, "unit": {"id": 2, "name": "g"}, "amount": 500, "expires": "2027-03-01", "note": "Opened"},
+ {"id": 203, "inventory_location": {"id": 5, "name": "Fridge", "is_freezer": false}, "sub_location": "", "code": "CB", "food": {"id": 13, "name": "cauliflower"}, "unit": {"id": 3, "name": "piece"}, "amount": 1, "expires": "2026-12-18", "note": ""}
+]

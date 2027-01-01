@@ -270,6 +270,31 @@ class TandoorClient:
         """Removes an entry."""
         await self._request("DELETE", f"/api/shopping-list-entry/{entry_id}/")
 
+    async def async_pantry_entries(self) -> list[dict[str, Any]] | None:
+        """What is in the pantry (Tandoor leaves out what is used up), or None before Tandoor 2.6, which has none."""
+        try:
+            return await self._list("/api/inventory-entry/")
+        except TandoorResponseError as err:
+            if err.status == 404:
+                return None
+            raise
+
+    async def async_pantry_locations(self) -> list[dict[str, Any]]:
+        """The pantry's locations (freezer, shelf ...)."""
+        return await self._list("/api/inventory-location/")
+
+    async def async_add_pantry_entry(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """A new pantry entry."""
+        return await self._request("POST", "/api/inventory-entry/", json=payload)
+
+    async def async_update_pantry_entry(self, entry_id: int, fields: dict[str, Any]) -> None:
+        """Changes an entry (food, amount, unit, expiry date); an amount of 0 is used up."""
+        await self._request("PATCH", f"/api/inventory-entry/{entry_id}/", json=fields)
+
+    async def async_delete_pantry_entry(self, entry_id: int) -> None:
+        """Removes an entry, with its history in Tandoor."""
+        await self._request("DELETE", f"/api/inventory-entry/{entry_id}/")
+
     async def async_recipe_to_shopping(self, recipe_id: int, servings: float | None) -> None:
         """Adds a recipe's ingredients to the shopping list."""
         await self._request(
