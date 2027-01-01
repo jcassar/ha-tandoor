@@ -17,8 +17,8 @@ newest, with `hassfest` and the HACS validation.
 
 - `api.py` talks to Tandoor's REST API (`/api/`, `Authorization: Bearer <token>`), page after page for lists.
   Tandoor's version comes from `/openapi/`, which answers without a token.
-- `coordinator.py` reads the recipe count, the meal plan from yesterday to two weeks ahead, and the shopping list,
-  once a minute.
+- `coordinator.py` reads the recipe count, the meal plan from yesterday to two weeks ahead, the shopping list and the
+  pantry, once a minute.
 - `recipe.py` reads recipes from pages with no markup (by their headings) and turns Tandoor's importer's answer
   into a recipe to save: `/api/recipe-from-source/` reads a recipe but doesn't save it, so the integration then
   posts it to `/api/recipe/` and sets its picture with `/api/recipe/{id}/image/`, as Tandoor's own import page

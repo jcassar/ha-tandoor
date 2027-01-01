@@ -10,6 +10,7 @@ Each Tandoor space is one device (a service), with these entities. They are read
 | **Next meal** (sensor) | The next meal's name: the meal's title, else its recipe's name | The same fields as one meal above |
 | **Shopping list** (sensor) | How many items are still to buy | `items`: up to 50, as "5 lb potatoes" |
 | **Shopping list** (To-do list) | How many items are still to buy | |
+| **Pantry** (To-do list, Tandoor 2.6 or newer) | How many entries the pantry has | |
 | **Meal plan** (calendar) | On during a meal | The meal going on, or the next one |
 
 ## The next meal
@@ -29,6 +30,19 @@ The To-do list shows what is still to buy, then what was checked off recently (T
 - **Remove** an item: it is deleted in Tandoor.
 
 The item's description is the recipe it was added for.
+
+## The pantry
+
+The To-do list shows what is in Tandoor's pantry, what expires first on top. An item's due date is its expiry date,
+and its description is its location and note.
+
+- **Add** an item as you would write it: "500 g lentils". Without an amount it is 1, and without a unit it is
+  counted in pieces, because Tandoor takes no pantry entry without a unit. It goes into the first location made in
+  Tandoor; move it to another one there. Tandoor needs at least one location.
+- **Check off** an item when it is used up: its amount becomes 0 in Tandoor, which keeps its history, and it leaves
+  the list.
+- **Rename** an item to change its amount, unit or food, or change its due date.
+- **Remove** an item: it is deleted in Tandoor, with its history.
 
 ## The meal plan calendar
 

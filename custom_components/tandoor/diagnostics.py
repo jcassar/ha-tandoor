@@ -37,6 +37,7 @@ async def async_get_config_entry_diagnostics(
             "recipe_count": data.recipe_count,
             "meals": [meal.as_dict() for meal in data.meals],
             "shopping": [asdict(item) for item in data.shopping],
+            "pantry": None if data.pantry is None else [asdict(item) for item in data.pantry],
         },
     }
     return async_redact_data(out, TO_REDACT)

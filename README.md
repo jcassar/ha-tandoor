@@ -79,6 +79,10 @@ Send the list to WhatsApp, or as a notification that opens it in the Home Assist
   <img width="420" alt="The shopping list from the meals card: seven items to buy, each with the recipe it comes from, then Send to a phone: a WhatsApp number and a green WhatsApp button, or as a notification to iPhone or iPad." src="{R}screenshot_shopping.jpg">
 </p>
 
+**🥫 The pantry as a To-do list.** What is in Tandoor's pantry and when it expires. Add what you bought, and check
+off what is used up.
+[Devices and entities](https://github.com/jcassar/ha-tandoor/blob/main/docs/entities.md#the-pantry)
+
 **📥 Recipes in, from anywhere.** `tandoor.import_recipe` takes a web page's address, a page's HTML, schema.org
 recipe data, or just a name, ingredients and steps. A page with no recipe markup, such as an article on your own
 site, is read by its **Ingredients** and **Directions** headings. The picture comes too. A recipe Tandoor already

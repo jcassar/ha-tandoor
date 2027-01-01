@@ -26,13 +26,14 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import config_validation as cv, entity_registry as er
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.util import dt as dt_util
 
 from .api import TandoorClient, TandoorError, TandoorResponseError
 from .const import ATTR_CONFIG_ENTRY_ID, DOMAIN, LOGGER
 from .coordinator import TandoorConfigEntry, to_meal
+from .entity import shopping_list_entity
 from .whatsfor import answer
 from .recipe import (
     build_schema,
@@ -419,10 +420,7 @@ def shopping_message(items: list[Any], title: str, link: str | None, bold: str =
 
 def _shopping_path(hass: HomeAssistant, entry: TandoorConfigEntry) -> str:
     """The shopping list's page in Home Assistant: its To-do list."""
-    todo = next(
-        (e.entity_id for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id) if e.domain == "todo"),
-        None,
-    )
+    todo = shopping_list_entity(hass, entry)
     return f"/todo?entity_id={todo}" if todo else "/todo"
 
 

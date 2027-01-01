@@ -6,6 +6,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 from __future__ import annotations
 
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -25,6 +27,11 @@ def space_device(entry: TandoorConfigEntry) -> DeviceInfo:
         entry_type=DeviceEntryType.SERVICE,
         configuration_url=runtime.client.url,
     )
+
+
+def shopping_list_entity(hass: HomeAssistant, entry: TandoorConfigEntry) -> str | None:
+    """The entity ID of the space's shopping list (the pantry is a To-do list too)."""
+    return er.async_get(hass).async_get_entity_id("todo", DOMAIN, f"{entry.entry_id}_shopping")
 
 
 class TandoorEntity(CoordinatorEntity[TandoorCoordinator]):
